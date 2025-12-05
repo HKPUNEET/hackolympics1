@@ -1,0 +1,366 @@
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, ScrollView, View, Text, TouchableOpacity, ActivityIndicator, RefreshControl, useColorScheme } from 'react-native';
+import { useRouter } from 'expo-router';
+import { FontAwesome } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import LanguageToggle from '../components/LanguageToggle';
+import Narrator from '../components/Narrator';
+import { theme as AppTheme } from '../constants/Colors';
+
+interface FertilizerRecommendation {
+  urea_kg: number;
+  dap_kg: number;
+  mop_kg: number;
+  zinc_sulfate_kg?: number;
+  message: string;
+}
+
+export default function FertiliserScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const colors = isDark ? AppTheme.dark : AppTheme.light;
+  
+  const [language, setLanguage] = useState<'en' | 'hi' | 'kn'>('en');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [recommendation, setRecommendation] = useState<FertilizerRecommendation | null>(null);
+  const router = useRouter();
+
+  const getText = (en: string, hi: string, kn: string) => {
+    if (language === 'hi') return hi;
+    if (language === 'kn') return kn;
+    return en;
+  };
+
+  const cycleLanguage = (current: 'en' | 'hi' | 'kn') => {
+    if (current === 'en') return 'hi';
+    if (current === 'hi') return 'kn';
+    return 'en';
+  };
+
+  // Narrator text
+  const narratorText = getText(
+    'Fertiliser Recommendation. AI-powered fertiliser schedule for your crops. Shows Urea, DAP, MOP and Zinc Sulfate requirements with estimated cost.',
+    'उर्वरक सिफारिश। आपकी फसलों के लिए एआई द्वारा उर्वरक अनुसूची। यूरिया, डीएपी, एमओपी और जिंक सल्फेट की आवश्यकता।',
+    'ಗೊಬ್ಬರ ಶಿಫಾರಸು. ನಿಮ್ಮ ಬೆಳೆಗಳಿಗೆ AI ಆಧಾರಿತ ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ. ಯೂರಿಯಾ, DAP, MOP ಮತ್ತು ಸತು ಸಲ್ಫೇಟ್ ಅವಶ್ಯಕತೆಗಳು.'
+  );
+
+  useEffect(() => {
+    loadRecommendation();
+  }, []);
+
+  const loadRecommendation = async () => {
+    try {
+      // TODO: Replace with your actual AI model API call
+      // For now using mock data
+      const mockRecommendation: FertilizerRecommendation = {
+        urea_kg: 1.4,
+        dap_kg: 1.0,
+        mop_kg: 0.6,
+        zinc_sulfate_kg: 10,
+        message: "Recommendation successful ✅"
+      };
+      
+      setRecommendation(mockRecommendation);
+    } catch (error) {
+      console.error('Error loading recommendation:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadRecommendation();
+    setRefreshing(false);
+  };
+
+  const calculateCost = () => {
+    if (!recommendation) return 0;
+    
+    // Prices per kg (approximate market rates)
+    const ureaPrice = 6;
+    const dapPrice = 28;
+    const mopPrice = 18;
+    const zincSulfatePrice = 80;
+
+    const totalCost = 
+      (recommendation.urea_kg * ureaPrice) +
+      (recommendation.dap_kg * dapPrice) +
+      (recommendation.mop_kg * mopPrice) +
+      ((recommendation.zinc_sulfate_kg || 0) * zincSulfatePrice);
+
+    return totalCost;
+  };
+
+  if (loading) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView 
+      style={[styles.container, { backgroundColor: colors.background }]}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+      }
+    >
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: colors.headerBackground }]}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <FontAwesome name="arrow-left" size={24} color={colors.headerText} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: colors.headerText }]}>
+          {getText('Fertiliser Recommendation', 'उर्वरक सिफारिश', 'ಗೊಬ್ಬರ ಶಿಫಾರಸು')}
+        </Text>
+        <View style={styles.headerActions}>
+          <Narrator text={narratorText} language={language} size="small" label={false} />
+          <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+        </View>
+      </View>
+
+      <View style={styles.content}>
+        {/* AI Recommendation Card */}
+        {recommendation && (
+          <View style={[styles.fertilizerCard, { backgroundColor: colors.card }]}>
+            <View style={styles.fertilizerHeader}>
+              <FontAwesome name="flask" size={28} color="#00a86b" />
+              <Text style={[styles.fertilizerTitle, { color: '#00a86b' }]}>
+                {getText('AI Fertilizer Schedule', 'एआई उर्वरक अनुसूची', 'AI ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ')}
+              </Text>
+            </View>
+
+            <View style={styles.fertilizerList}>
+              <View style={styles.fertilizerItem}>
+                <View style={styles.fertilizerDot} />
+                <Text style={[styles.fertilizerText, { color: colors.text }]}>
+                  Urea – <Text style={styles.fertilizerBold}>{recommendation.urea_kg.toFixed(1)} {getText('kg', 'किलो', 'ಕೆಜಿ')}</Text>
+                </Text>
+              </View>
+              <View style={styles.fertilizerItem}>
+                <View style={styles.fertilizerDot} />
+                <Text style={[styles.fertilizerText, { color: colors.text }]}>
+                  DAP – <Text style={styles.fertilizerBold}>{recommendation.dap_kg.toFixed(1)} {getText('kg', 'किलो', 'ಕೆಜಿ')}</Text>
+                </Text>
+              </View>
+              <View style={styles.fertilizerItem}>
+                <View style={styles.fertilizerDot} />
+                <Text style={[styles.fertilizerText, { color: colors.text }]}>
+                  MOP – <Text style={styles.fertilizerBold}>{recommendation.mop_kg.toFixed(1)} {getText('kg', 'किलो', 'ಕೆಜಿ')}</Text>
+                </Text>
+              </View>
+              {recommendation.zinc_sulfate_kg && recommendation.zinc_sulfate_kg > 0 && (
+                <View style={styles.fertilizerItem}>
+                  <View style={styles.fertilizerDot} />
+                  <Text style={[styles.fertilizerText, { color: colors.text }]}>
+                    {getText('Zinc Sulfate', 'जिंक सल्फेट', 'ಸತು ಸಲ್ಫೇಟ್')} – <Text style={styles.fertilizerBold}>{recommendation.zinc_sulfate_kg} {getText('kg', 'किलो', 'ಕೆಜಿ')}</Text>
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            <View style={[styles.messageBox, { backgroundColor: isDark ? 'rgba(40, 167, 69, 0.2)' : 'rgba(40, 167, 69, 0.1)' }]}>
+              <FontAwesome name="check-circle" size={16} color="#28a745" />
+              <Text style={[styles.messageText, { color: colors.text }]}>{recommendation.message}</Text>
+            </View>
+
+            <View style={styles.costSection}>
+              <Text style={[styles.costLabel, { color: colors.textSecondary }]}>
+                {getText('Approx. Cost', 'अनुमानित लागत', 'ಅಂದಾಜು ವೆಚ್ಚ')}
+              </Text>
+              <Text style={[styles.costValue, { color: colors.primary }]}>₹{calculateCost().toFixed(0)}</Text>
+            </View>
+
+            <View style={styles.infoFooter}>
+              <FontAwesome name="info-circle" size={14} color={colors.textMuted} />
+              <Text style={[styles.infoFooterText, { color: colors.textMuted }]}>
+                {getText(
+                  'Calculated by AI model based on soil analysis',
+                  'मिट्टी विश्लेषण के आधार पर एआई मॉडल द्वारा गणना की गई',
+                  'ಮಣ್ಣಿನ ವಿಶ್ಲೇಷಣೆಯ ಆಧಾರದ ಮೇಲೆ AI ಮಾದರಿಯಿಂದ ಲೆಕ್ಕಹಾಕಲಾಗಿದೆ'
+                )}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Buy Button */}
+        <TouchableOpacity 
+          style={[styles.buyButton, { backgroundColor: colors.primary }]}
+          onPress={() => router.push('/buy-fertiliser')}
+        >
+          <FontAwesome name="shopping-cart" size={18} color="white" />
+          <Text style={styles.buyButtonText}>
+            {getText('Buy Fertilizers Now', 'उर्वरक अभी खरीदें', 'ಈಗ ಗೊಬ್ಬರಗಳನ್ನು ಖರೀದಿಸಿ')}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  header: {
+    paddingTop: 60,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  backButton: {
+    padding: 5,
+  },
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    flex: 1,
+    marginLeft: 15,
+  },
+  langToggle: {
+    backgroundColor: 'white',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 5,
+  },
+  langToggleText: {
+    color: '#006400',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  content: {
+    padding: 15,
+  },
+  fertilizerCard: {
+    borderRadius: 20,
+    padding: 25,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 8,
+    borderLeftWidth: 6,
+    borderLeftColor: '#00a86b',
+  },
+  fertilizerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    gap: 12,
+  },
+  fertilizerTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#00a86b',
+  },
+  fertilizerList: {
+    marginBottom: 20,
+  },
+  fertilizerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+    gap: 10,
+  },
+  fertilizerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#00a86b',
+  },
+  fertilizerText: {
+    fontSize: 17,
+    color: '#333',
+  },
+  fertilizerBold: {
+    fontWeight: 'bold',
+    color: '#006400',
+    fontSize: 18,
+  },
+  messageBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+    padding: 12,
+    borderRadius: 10,
+    gap: 8,
+    marginBottom: 20,
+  },
+  messageText: {
+    fontSize: 14,
+    color: '#28a745',
+    fontWeight: '600',
+  },
+  costSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+    marginBottom: 15,
+  },
+  costLabel: {
+    fontSize: 16,
+    color: '#666',
+    fontWeight: '600',
+  },
+  costValue: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#006400',
+  },
+  infoFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#e0e0e0',
+  },
+  infoFooterText: {
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
+    flex: 1,
+  },
+  buyButton: {
+    backgroundColor: '#ff8c00',
+    paddingVertical: 16,
+    borderRadius: 25,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  buyButtonText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+});
