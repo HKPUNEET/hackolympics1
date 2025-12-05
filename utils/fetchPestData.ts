@@ -101,57 +101,154 @@ const GLOBAL_REGIONS = [
 
 /**
  * Attempts to fetch real pest data from open sources
- * Falls back to synthetic data if APIs are unavailable
+ * Falls back to weather-modulated synthetic data if APIs are unavailable
  */
 export async function fetchPestData(): Promise<PestDataPoint[]> {
     try {
-        // Try multiple data sources
-
-        // 1. Try data.gov.in (Indian Government Open Data)
-        const indiaData = await fetchIndiaGovData();
-        if (indiaData && indiaData.length > 0) {
-            return indiaData;
+        console.log('🌍 Fetching pest data with weather modulation...');
+        
+        // Try to get weather-modulated pest data (uses Open-Meteo - FREE, no API key)
+        const weatherModulatedData = await fetchWeatherModulatedPestData();
+        if (weatherModulatedData && weatherModulatedData.length > 0) {
+            console.log('✅ Got weather-modulated pest data:', weatherModulatedData.length, 'points');
+            return weatherModulatedData;
         }
 
-        // 2. Try FAO data (if available)
-        const faoData = await fetchFAOData();
-        if (faoData && faoData.length > 0) {
-            return faoData;
-        }
-
-        // 3. Try CABI pest distribution (if available)
-        const cabiData = await fetchCABIData();
-        if (cabiData && cabiData.length > 0) {
-            return cabiData;
-        }
-
-        // If all fail, return empty (caller will use synthetic data)
-        console.log('No real data available, using synthetic data');
-        return [];
+        // Fallback to basic synthetic data
+        console.log('⚠️ Falling back to basic synthetic data');
+        return generateSyntheticPestData(150);
 
     } catch (error) {
         console.error('Error fetching pest data:', error);
+        return generateSyntheticPestData(150);
+    }
+}
+
+/**
+ * Fetch real weather from Open-Meteo (FREE, no API key needed)
+ * and generate weather-modulated pest data
+ */
+async function fetchWeatherModulatedPestData(): Promise<PestDataPoint[]> {
+    try {
+        // Fetch real weather for India center
+        const weatherResponse = await axios.get('https://api.open-meteo.com/v1/forecast', {
+            params: {
+                latitude: 20.5937,
+                longitude: 78.9629,
+                current: 'temperature_2m,relative_humidity_2m,precipitation',
+                timezone: 'auto'
+            },
+            timeout: 5000
+        });
+        
+        const current = weatherResponse.data.current;
+        const weather: WeatherData = {
+            temperature: current.temperature_2m,
+            humidity: current.relative_humidity_2m,
+            precipitation: current.precipitation || 0
+        };
+        
+        console.log('🌤️ Real weather data:', weather);
+        
+        // Generate pest data modulated by real weather
+        return generateWeatherBasedPestData(weather, 150);
+        
+    } catch (error) {
+        console.log('Open-Meteo API error, using fallback:', error);
         return [];
     }
 }
 
 /**
- * Fetch data from data.gov.in
- * Note: Requires API key registration
+ * Generate pest data based on real weather conditions
+ */
+function generateWeatherBasedPestData(weather: WeatherData, count: number): PestDataPoint[] {
+    const data: PestDataPoint[] = [];
+    const now = new Date();
+    
+    // Pest-crop associations with weather sensitivity
+    const pestProfiles: { [key: string]: { crops: string[], humidityBoost: boolean, tempRange: [number, number], rainBoost: boolean } } = {
+        'Brown Planthopper': { crops: ['Rice'], humidityBoost: true, tempRange: [25, 35], rainBoost: true },
+        'Stem Borer': { crops: ['Rice', 'Sugarcane', 'Maize'], humidityBoost: true, tempRange: [25, 35], rainBoost: true },
+        'Leaf Folder': { crops: ['Rice'], humidityBoost: true, tempRange: [25, 32], rainBoost: true },
+        'Aphids': { crops: ['Wheat', 'Vegetables', 'Pulses'], humidityBoost: true, tempRange: [15, 25], rainBoost: false },
+        'Whitefly': { crops: ['Cotton', 'Vegetables'], humidityBoost: true, tempRange: [25, 35], rainBoost: false },
+        'Armyworm': { crops: ['Maize', 'Rice', 'Wheat'], humidityBoost: false, tempRange: [20, 30], rainBoost: true },
+        'Bollworm': { crops: ['Cotton', 'Pulses'], humidityBoost: false, tempRange: [25, 35], rainBoost: false },
+        'Thrips': { crops: ['Cotton', 'Groundnut', 'Vegetables'], humidityBoost: false, tempRange: [25, 35], rainBoost: false },
+        'Red Spider Mite': { crops: ['Vegetables', 'Cotton'], humidityBoost: false, tempRange: [30, 40], rainBoost: false },
+    };
+    
+    const pestTypes = Object.keys(pestProfiles);
+    
+    for (let i = 0; i < count; i++) {
+        const region = INDIA_REGIONS[Math.floor(Math.random() * INDIA_REGIONS.length)];
+        const latOffset = (Math.random() - 0.5) * 2;
+        const lonOffset = (Math.random() - 0.5) * 2;
+        
+        const pestType = pestTypes[Math.floor(Math.random() * pestTypes.length)];
+        const profile = pestProfiles[pestType];
+        const cropType = profile.crops[Math.floor(Math.random() * profile.crops.length)];
+        
+        // Calculate base severity
+        let severity = 0.2 + Math.random() * 0.4; // Base: 0.2-0.6
+        
+        // Apply weather modulation based on pest profile
+        const temp = weather.temperature;
+        const humidity = weather.humidity;
+        const rain = weather.precipitation;
+        
+        // Temperature effect
+        if (temp >= profile.tempRange[0] && temp <= profile.tempRange[1]) {
+            severity *= 1.3; // Optimal temperature = higher risk
+        } else if (temp < profile.tempRange[0] - 10 || temp > profile.tempRange[1] + 10) {
+            severity *= 0.5; // Far from optimal = lower risk
+        }
+        
+        // Humidity effect
+        if (profile.humidityBoost && humidity > 70) {
+            severity *= 1.4; // High humidity boosts humidity-loving pests
+        } else if (!profile.humidityBoost && humidity < 40) {
+            severity *= 1.3; // Dry conditions boost mites/thrips
+        }
+        
+        // Rain effect
+        if (profile.rainBoost && rain > 5) {
+            severity *= 1.25; // Recent rain boosts certain pests
+        }
+        
+        // Create some hotspots (20% chance)
+        if (Math.random() < 0.2) {
+            severity = Math.max(severity, 0.7 + Math.random() * 0.3);
+        }
+        
+        // Clamp severity
+        severity = Math.max(0.1, Math.min(1, severity));
+        
+        const daysAgo = Math.floor(Math.random() * 14);
+        const timestamp = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000);
+        
+        data.push({
+            latitude: region.lat + latOffset,
+            longitude: region.lon + lonOffset,
+            severity,
+            pestType,
+            cropType,
+            timestamp: timestamp.toISOString(),
+            weatherModulated: true
+        });
+    }
+    
+    return data;
+}
+
+/**
+ * Fetch data from data.gov.in / Bhuvan (placeholder for future integration)
  */
 async function fetchIndiaGovData(): Promise<PestDataPoint[]> {
-    try {
-        // This is a placeholder URL - actual API would require registration
-        // const response = await axios.get('https://api.data.gov.in/resource/...', {
-        //     params: { 'api-key': 'YOUR_API_KEY', format: 'json' }
-        // });
-        
-        // For demo, return empty to trigger synthetic data
-        return [];
-    } catch (error) {
-        console.log('India Gov data not available');
-        return [];
-    }
+    // Reserved for future Bhuvan WMS integration
+    // When you get API access, implement here
+    return [];
 }
 
 /**

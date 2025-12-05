@@ -22,6 +22,7 @@ import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import { LinearGradient } from 'expo-linear-gradient';
 import LanguageToggle from '../components/LanguageToggle';
 import Narrator from '../components/Narrator';
 import { theme as AppTheme } from '../constants/Colors';
@@ -1532,19 +1533,33 @@ export default function SatelliteScannerScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.headerBackground }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <FontAwesome name="arrow-left" size={24} color={colors.headerText} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.headerText }]}>
+      {/* Gradient Header */}
+      <LinearGradient
+        colors={['#006400', '#1B5E20', '#00796B']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.header}
+      >
+        <View style={styles.headerTop}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome name="arrow-left" size={22} color="white" />
+          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <Narrator text={narratorText} language={language} size="small" label={false} />
+            <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+          </View>
+        </View>
+        <Text style={styles.headerTitle}>
           {getText('Satellite Scanner', 'सैटेलाइट स्कैनर', 'ಉಪಗ್ರಹ ಸ್ಕ್ಯಾನರ್')}
         </Text>
-        <View style={styles.headerActions}>
-          <Narrator text={narratorText} language={language} size="small" label={false} />
-          <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+        <Text style={styles.headerSubtitle}>
+          {getText('NDVI crop health analysis', 'NDVI फसल स्वास्थ्य विश्लेषण', 'NDVI ಬೆಳೆ ಆರೋಗ್ಯ ವಿಶ್ಲೇಷಣೆ')}
+        </Text>
+        <View style={styles.headerBadge}>
+          <FontAwesome name="globe" size={12} color="#FFD700" />
+          <Text style={styles.headerBadgeText}>{getText('ISRO Bhuvan', 'ISRO भुवन', 'ISRO ಭುವನ್')}</Text>
         </View>
-      </View>
+      </LinearGradient>
 
       {/* Main content based on screen mode */}
       {screenMode === 'map' && renderMapView()}
@@ -1560,11 +1575,14 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 20,
+    paddingBottom: 25,
     paddingHorizontal: 20,
+  },
+  headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 12,
   },
   headerActions: {
     flexDirection: 'row',
@@ -1572,13 +1590,38 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backButton: {
-    padding: 5,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: 'bold',
-    flex: 1,
-    marginLeft: 15,
+    color: 'white',
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: 12,
+  },
+  headerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    alignSelf: 'flex-start',
+    gap: 6,
+  },
+  headerBadgeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
   langToggle: {
     backgroundColor: 'white',

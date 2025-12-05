@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, TextInput, FlatList, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Alert, ActivityIndicator, TextInput, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { FontAwesome } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // Major Indian cities with coordinates
 const INDIAN_LOCATIONS = {
@@ -115,13 +116,15 @@ export default function LocationScreen() {
     const router = useRouter();
 
     const states = Object.keys(INDIAN_LOCATIONS);
-    const cities = selectedState ? INDIAN_LOCATIONS[selectedState] || [] : [];
+    const cities = selectedState && selectedState in INDIAN_LOCATIONS 
+        ? INDIAN_LOCATIONS[selectedState as keyof typeof INDIAN_LOCATIONS] 
+        : [];
 
     const filteredStates = states.filter(s => 
         s.toLowerCase().includes(stateSearch.toLowerCase())
     );
     
-    const filteredCities = cities.filter(c => 
+    const filteredCities = cities.filter((c) => 
         c.name.toLowerCase().includes(citySearch.toLowerCase())
     );
 
@@ -316,20 +319,17 @@ export default function LocationScreen() {
 
                 {showStateDropdown && (
                     <View style={styles.dropdownList}>
-                        <FlatList
-                            data={filteredStates}
-                            keyExtractor={(item) => item}
-                            nestedScrollEnabled
-                            style={{ maxHeight: 200 }}
-                            renderItem={({ item }) => (
+                        <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator>
+                            {filteredStates.map((item) => (
                                 <TouchableOpacity
+                                    key={item}
                                     style={styles.dropdownItem}
                                     onPress={() => handleStateSelect(item)}
                                 >
                                     <Text style={styles.dropdownItemText}>{item}</Text>
                                 </TouchableOpacity>
-                            )}
-                        />
+                            ))}
+                        </ScrollView>
                     </View>
                 )}
 
@@ -358,20 +358,17 @@ export default function LocationScreen() {
 
                 {showCityDropdown && selectedState && (
                     <View style={styles.dropdownList}>
-                        <FlatList
-                            data={filteredCities}
-                            keyExtractor={(item) => item.name}
-                            nestedScrollEnabled
-                            style={{ maxHeight: 200 }}
-                            renderItem={({ item }) => (
+                        <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator>
+                            {filteredCities.map((item) => (
                                 <TouchableOpacity
+                                    key={item.name}
                                     style={styles.dropdownItem}
                                     onPress={() => handleCitySelect(item)}
                                 >
                                     <Text style={styles.dropdownItemText}>{item.name}</Text>
                                 </TouchableOpacity>
-                            )}
-                        />
+                            ))}
+                        </ScrollView>
                     </View>
                 )}
 
@@ -390,11 +387,17 @@ export default function LocationScreen() {
                 )}
 
                 <TouchableOpacity 
-                    style={[styles.button, (!location || !selectedState || !selectedCity) && styles.buttonDisabled]} 
                     onPress={handleNext}
                     disabled={!location || !selectedState || !selectedCity}
                 >
-                    <Text style={styles.buttonText}>{isHindi ? 'आगे बढ़ें →' : 'Next →'}</Text>
+                    <LinearGradient
+                        colors={(location && selectedState && selectedCity) ? ['#006400', '#00796B'] : ['#ccc', '#aaa']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.button}
+                    >
+                        <Text style={styles.buttonText}>{isHindi ? 'आगे बढ़ें →' : 'Next →'}</Text>
+                    </LinearGradient>
                 </TouchableOpacity>
 
                 <TouchableOpacity onPress={handleSkip}>

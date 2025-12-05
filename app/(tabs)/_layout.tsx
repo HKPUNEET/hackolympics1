@@ -2,12 +2,11 @@ import React from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Tabs } from 'expo-router';
-import { BlurView } from 'expo-blur';
 
 import Colors, { theme } from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 
-// Custom TabBar Icon with animated indicator
+// Clean Instagram-style TabBar Icon
 function TabBarIcon(props: {
   name: React.ComponentProps<typeof FontAwesome>['name'];
   color: string;
@@ -15,8 +14,12 @@ function TabBarIcon(props: {
 }) {
   return (
     <View style={styles.iconContainer}>
-      <FontAwesome size={24} {...props} />
-      {props.focused && <View style={[styles.activeIndicator, { backgroundColor: props.color }]} />}
+      <FontAwesome 
+        size={props.focused ? 26 : 24} 
+        name={props.name}
+        color={props.color}
+        style={{ opacity: props.focused ? 1 : 0.6 }}
+      />
     </View>
   );
 }
@@ -24,29 +27,28 @@ function TabBarIcon(props: {
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const colors = theme[colorScheme ?? 'light'];
+  const isDark = colorScheme === 'dark';
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.tabIconDefault,
+        tabBarActiveTintColor: isDark ? '#22c55e' : '#059669',
+        tabBarInactiveTintColor: isDark ? '#64748b' : '#94a3b8',
         headerShown: false,
+        tabBarShowLabel: true,
         tabBarStyle: {
           position: 'absolute',
-          bottom: Platform.OS === 'ios' ? 25 : 15,
-          left: 20,
-          right: 20,
-          height: 70,
-          borderRadius: 35,
-          backgroundColor: colors.tabBarBackground,
-          borderTopWidth: 0,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 10 },
-          shadowOpacity: 0.15,
-          shadowRadius: 20,
-          elevation: 10,
-          paddingBottom: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: Platform.OS === 'ios' ? 85 : 65,
+          backgroundColor: isDark ? '#0f172a' : '#ffffff',
+          borderTopWidth: 0.5,
+          borderTopColor: isDark ? '#1e293b' : '#e2e8f0',
+          paddingBottom: Platform.OS === 'ios' ? 25 : 10,
           paddingTop: 10,
+          elevation: 0,
+          shadowOpacity: 0,
         },
         tabBarItemStyle: {
           paddingVertical: 5,
@@ -54,17 +56,8 @@ export default function TabLayout() {
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
-          marginTop: 5,
+          marginTop: 2,
         },
-        tabBarBackground: () => (
-          Platform.OS === 'ios' ? (
-            <BlurView 
-              intensity={80} 
-              style={StyleSheet.absoluteFill}
-              tint={colorScheme === 'dark' ? 'dark' : 'light'}
-            />
-          ) : null
-        ),
       }}>
       <Tabs.Screen
         name="index"
@@ -96,7 +89,13 @@ export default function TabLayout() {
       <Tabs.Screen
         name="two"
         options={{
-          href: null, // Hide this tab from navigation
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="maps"
+        options={{
+          href: null,
         }}
       />
     </Tabs>
@@ -107,12 +106,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  activeIndicator: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginTop: 4,
+    height: 30,
   },
 });
 

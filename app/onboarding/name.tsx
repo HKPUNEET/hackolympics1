@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, useColorScheme, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 import LanguageToggle from '../../components/LanguageToggle';
 import Narrator from '../../components/Narrator';
 import { theme as AppTheme } from '../../constants/Colors';
@@ -81,11 +82,18 @@ export default function NameScreen() {
                 />
 
                 <TouchableOpacity 
-                    style={[styles.button, { backgroundColor: colors.primary }, !name.trim() && styles.buttonDisabled]} 
                     onPress={handleNext}
                     disabled={!name.trim()}
+                    style={!name.trim() && styles.buttonDisabled}
                 >
-                    <Text style={styles.buttonText}>{t('Next →', 'आगे बढ़ें →', 'ಮುಂದೆ →')}</Text>
+                    <LinearGradient
+                        colors={name.trim() ? ['#006400', '#00796B'] : ['#ccc', '#aaa']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.button}
+                    >
+                        <Text style={styles.buttonText}>{t('Next →', 'आगे बढ़ें →', 'ಮುಂದೆ →')}</Text>
+                    </LinearGradient>
                 </TouchableOpacity>
 
                 <View style={styles.progressContainer}>

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, ScrollView, KeyboardAvoidingView, View, Text, TouchableOpacity, TextInput, Alert, FlatList, Platform, useColorScheme } from 'react-native';
+import { StyleSheet, ScrollView, KeyboardAvoidingView, View, Text, TouchableOpacity, TextInput, Alert, Platform, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import { LinearGradient } from 'expo-linear-gradient';
 import LanguageToggle, { Language, cycleLanguage, getText } from '@/components/LanguageToggle';
 import Narrator from '@/components/Narrator';
 import { theme } from '@/constants/Colors';
@@ -132,13 +133,15 @@ export default function SettingsScreen() {
     );
 
     const states = Object.keys(INDIAN_LOCATIONS);
-    const cities = selectedState ? INDIAN_LOCATIONS[selectedState] || [] : [];
+    const cities = selectedState && selectedState in INDIAN_LOCATIONS 
+        ? INDIAN_LOCATIONS[selectedState as keyof typeof INDIAN_LOCATIONS] 
+        : [];
 
     const filteredStates = states.filter(s => 
         s.toLowerCase().includes(stateSearch.toLowerCase())
     );
     
-    const filteredCities = cities.filter(c => 
+    const filteredCities = cities.filter((c) => 
         c.name.toLowerCase().includes(citySearch.toLowerCase())
     );
 
@@ -333,19 +336,29 @@ export default function SettingsScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: 100 }}
             >
-            {/* Header */}
-            <View style={[styles.header, { backgroundColor: colors.headerBackground }]}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <FontAwesome name="arrow-left" size={24} color={colors.headerText} />
-                </TouchableOpacity>
-                <Text style={[styles.headerTitle, { color: colors.headerText }]}>
+            {/* Gradient Header */}
+            <LinearGradient
+                colors={['#006400', '#1B5E20', '#00796B']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.header}
+            >
+                <View style={styles.headerTop}>
+                    <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                        <FontAwesome name="arrow-left" size={22} color="white" />
+                    </TouchableOpacity>
+                    <View style={styles.headerActions}>
+                        <Narrator text={narratorText} language={language} size="small" label={false} />
+                        <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+                    </View>
+                </View>
+                <Text style={styles.headerTitle}>
                     {t('Settings', 'सेटिंग्स', 'ಸೆಟ್ಟಿಂಗ್ಸ್')}
                 </Text>
-                <View style={styles.headerActions}>
-                    <Narrator text={narratorText} language={language} size="small" label={false} />
-                    <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
-                </View>
-            </View>
+                <Text style={styles.headerSubtitle}>
+                    {t('Customize your farming experience', 'अपना खेती अनुभव अनुकूलित करें', 'ನಿಮ್ಮ ಕೃಷಿ ಅನುಭವವನ್ನು ಕಸ್ಟಮೈಸ್ ಮಾಡಿ')}
+                </Text>
+            </LinearGradient>
 
             <View style={styles.content}>
                 {/* Name Section */}
@@ -406,20 +419,17 @@ export default function SettingsScreen() {
 
                     {showStateDropdown && (
                         <View style={styles.dropdownList}>
-                            <FlatList
-                                data={filteredStates}
-                                keyExtractor={(item) => item}
-                                nestedScrollEnabled
-                                style={{ maxHeight: 200 }}
-                                renderItem={({ item }) => (
+                            <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator>
+                                {filteredStates.map((item) => (
                                     <TouchableOpacity
+                                        key={item}
                                         style={styles.dropdownItem}
                                         onPress={() => handleStateSelect(item)}
                                     >
                                         <Text style={styles.dropdownItemText}>{item}</Text>
                                     </TouchableOpacity>
-                                )}
-                            />
+                                ))}
+                            </ScrollView>
                         </View>
                     )}
 
@@ -448,20 +458,17 @@ export default function SettingsScreen() {
 
                     {showCityDropdown && selectedState && (
                         <View style={styles.dropdownList}>
-                            <FlatList
-                                data={filteredCities}
-                                keyExtractor={(item) => item.name}
-                                nestedScrollEnabled
-                                style={{ maxHeight: 200 }}
-                                renderItem={({ item }) => (
+                            <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator>
+                                {filteredCities.map((item) => (
                                     <TouchableOpacity
+                                        key={item.name}
                                         style={styles.dropdownItem}
                                         onPress={() => handleCitySelect(item)}
                                     >
                                         <Text style={styles.dropdownItemText}>{item.name}</Text>
                                     </TouchableOpacity>
-                                )}
-                            />
+                                ))}
+                            </ScrollView>
                         </View>
                     )}
 
@@ -549,20 +556,34 @@ const styles = StyleSheet.create({
     },
     header: {
         paddingTop: 60,
-        paddingBottom: 20,
+        paddingBottom: 25,
         paddingHorizontal: 20,
+        borderBottomLeftRadius: 30,
+        borderBottomRightRadius: 30,
+    },
+    headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        marginBottom: 12,
     },
     backButton: {
-        padding: 5,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     headerTitle: {
-        fontSize: 22,
+        fontSize: 28,
         fontWeight: 'bold',
-        flex: 1,
-        marginLeft: 15,
+        color: 'white',
+        marginBottom: 5,
+    },
+    headerSubtitle: {
+        fontSize: 15,
+        color: 'rgba(255,255,255,0.8)',
     },
     headerActions: {
         flexDirection: 'row',

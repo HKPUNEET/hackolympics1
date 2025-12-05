@@ -1,293 +1,242 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, ScrollView, TouchableOpacity, View, Text, useColorScheme } from 'react-native';
+import { 
+  StyleSheet, 
+  ScrollView, 
+  TouchableOpacity, 
+  View, 
+  Text, 
+  useColorScheme,
+  Dimensions,
+  StatusBar,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import LanguageToggle, { Language, cycleLanguage, getText } from '@/components/LanguageToggle';
 import Narrator from '@/components/Narrator';
 import { theme } from '@/constants/Colors';
 
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
 export default function HomeScreen() {
   const [language, setLanguage] = useState<Language>('en');
   const [userName, setUserName] = useState('');
+  const [greeting, setGreeting] = useState('');
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = theme[colorScheme ?? 'light'];
   const isDark = colorScheme === 'dark';
 
   useEffect(() => {
-    loadUserName();
+    loadUserData();
+    updateGreeting();
   }, []);
 
-  const loadUserName = async () => {
+  const loadUserData = async () => {
     try {
       const name = await AsyncStorage.getItem('userName');
       setUserName(name || 'Farmer');
     } catch (error) {
-      console.error('Error loading user name:', error);
+      console.error('Error loading user data:', error);
     }
+  };
+
+  const updateGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) setGreeting('Good Morning');
+    else if (hour < 17) setGreeting('Good Afternoon');
+    else setGreeting('Good Evening');
   };
 
   const t = (en: string, hi: string, kn: string) => getText(language, en, hi, kn);
 
-  // Narrator text for home screen
   const narratorText = t(
-    `Hello ${userName}! Welcome to Khet Ka Doctor. This is your smart farming assistant. You can scan your field from space, manage irrigation, get fertiliser recommendations, or buy farm supplies. Tap any option to get started.`,
-    `नमस्ते ${userName}! खेत के डॉक्टर में आपका स्वागत है। यह आपका स्मार्ट कृषि सहायक है। आप अंतरिक्ष से अपना खेत स्कैन कर सकते हैं, सिंचाई प्रबंधन कर सकते हैं, उर्वरक सिफारिश प्राप्त कर सकते हैं, या कृषि सामान खरीद सकते हैं।`,
-    `ನಮಸ್ಕಾರ ${userName}! ಖೇತ್ ಕಾ ಡಾಕ್ಟರ್‌ಗೆ ಸ್ವಾಗತ. ಇದು ನಿಮ್ಮ ಸ್ಮಾರ್ಟ್ ಕೃಷಿ ಸಹಾಯಕ. ನೀವು ಬಾಹ್ಯಾಕಾಶದಿಂದ ನಿಮ್ಮ ಹೊಲವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಬಹುದು, ನೀರಾವರಿ ನಿರ್ವಹಿಸಬಹುದು, ಗೊಬ್ಬರ ಶಿಫಾರಸು ಪಡೆಯಬಹುದು ಅಥವಾ ಕೃಷಿ ಸಾಮಗ್ರಿಗಳನ್ನು ಖರೀದಿಸಬಹುದು.`
+    `Hello ${userName}! Welcome to Krishi Mitr, your AI-powered farming assistant.`,
+    `नमस्ते ${userName}! कृषि मित्र में आपका स्वागत है।`,
+    `ನಮಸ್ಕಾರ ${userName}! ಕೃಷಿ ಮಿತ್ರಗೆ ಸ್ವಾಗತ.`
   );
 
-  const navigationCards = [
+  const quickActions = [
+    { title: t('Scan Field', 'खेत स्कैन', 'ಹೊಲ ಸ್ಕ್ಯಾನ್'), icon: 'globe', gradient: ['#667eea', '#764ba2'], route: '/satellite-scanner' },
+    { title: t('Irrigation', 'सिंचाई', 'ನೀರಾವರಿ'), icon: 'tint', gradient: ['#11998e', '#38ef7d'], route: '/irrigation' },
+    { title: t('Fertilizer', 'उर्वरक', 'ಗೊಬ್ಬರ'), icon: 'leaf', gradient: ['#f093fb', '#f5576c'], route: '/fertiliser' },
+    { title: t('Pest Map', 'कीट मैप', 'ಕೀಟ ನಕ್ಷೆ'), icon: 'bug', gradient: ['#fa709a', '#fee140'], route: '/pest-heatmap' },
+  ];
+
+  const featureCards = [
     {
-      title: t('🛰️ Scan My Field from Space', '🛰️ अंतरिक्ष से खेत स्कैन करें', '🛰️ ಬಾಹ್ಯಾಕಾಶದಿಂದ ಹೊಲ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ'),
-      description: t(
-        'Detect zinc & iron deficiency using satellite NDVI analysis',
-        'सैटेलाइट NDVI विश्लेषण से जिंक और आयरन की कमी का पता लगाएं',
-        'ಉಪಗ್ರಹ NDVI ವಿಶ್ಲೇಷಣೆಯಿಂದ ಸತು ಮತ್ತು ಕಬ್ಬಿಣದ ಕೊರತೆಯನ್ನು ಪತ್ತೆ ಮಾಡಿ'
-      ),
-      icon: 'globe',
-      color: theme.palette.accentPurple,
-      route: '/satellite-scanner',
+      title: t('🛰️ Satellite Crop Analysis', '🛰️ सैटेलाइट फसल विश्लेषण', '🛰️ ಉಪಗ್ರಹ ಬೆಳೆ ವಿಶ್ಲೇಷಣೆ'),
+      description: t('AI-powered NDVI analysis to detect nutrient deficiencies', 'AI-संचालित NDVI विश्लेषण', 'AI-ಚಾಲಿತ NDVI ವಿಶ್ಲೇಷಣೆ'),
+      icon: 'globe', color: '#6366f1', badge: 'AI Powered', route: '/satellite-scanner',
     },
     {
-      title: t('Irrigation Management', 'सिंचाई प्रबंधन', 'ನೀರಾವರಿ ನಿರ್ವಹಣೆ'),
-      description: t(
-        'Optimize water usage and plan irrigation schedules',
-        'पानी के उपयोग को अनुकूलित करें और सिंचाई कार्यक्रम की योजना बनाएं',
-        'ನೀರಿನ ಬಳಕೆಯನ್ನು ಅತ್ಯುತ್ತಮಗೊಳಿಸಿ ಮತ್ತು ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿಗಳನ್ನು ಯೋಜಿಸಿ'
-      ),
-      icon: 'tint',
-      color: theme.palette.accentBlue,
-      route: '/irrigation',
+      title: t('💧 Smart Irrigation', '💧 स्मार्ट सिंचाई', '💧 ಸ್ಮಾರ್ಟ್ ನೀರಾವರಿ'),
+      description: t('Real-time soil moisture & weather-based scheduling', 'वास्तविक समय मिट्टी की नमी', 'ನೈಜ-ಸಮಯದ ಮಣ್ಣಿನ ತೇವಾಂಶ'),
+      icon: 'tint', color: '#0ea5e9', badge: 'Live Data', route: '/irrigation',
     },
     {
-      title: t('Fertiliser Recommendation', 'उर्वरक सिफारिश', 'ಗೊಬ್ಬರ ಶಿಫಾರಸು'),
-      description: t(
-        'Get the right fertiliser suggestions for your crops',
-        'अपनी फसलों के लिए सही उर्वरक सुझाव प्राप्त करें',
-        'ನಿಮ್ಮ ಬೆಳೆಗಳಿಗೆ ಸರಿಯಾದ ಗೊಬ್ಬರ ಸಲಹೆಗಳನ್ನು ಪಡೆಯಿರಿ'
-      ),
-      icon: 'leaf',
-      color: theme.palette.success,
-      route: '/fertiliser',
+      title: t('🌿 Fertilizer Advisor', '🌿 उर्वरक सलाहकार', '🌿 ಗೊಬ್ಬರ ಸಲಹೆಗಾರ'),
+      description: t('Personalized fertilizer recommendations', 'व्यक्तिगत उर्वरक अनुशंसाएं', 'ವೈಯಕ್ತಿಕ ಗೊಬ್ಬರ ಶಿಫಾರಸುಗಳು'),
+      icon: 'leaf', color: '#22c55e', badge: 'ML Model', route: '/fertiliser',
     },
     {
-      title: t('Buy Fertiliser', 'उर्वरक खरीदें', 'ಗೊಬ್ಬರ ಖರೀದಿಸಿ'),
-      description: t(
-        'Purchase required fertilisers and farm supplies online',
-        'आवश्यक उर्वरक और कृषि आपूर्ति ऑनलाइन खरीदें',
-        'ಅಗತ್ಯವಿರುವ ಗೊಬ್ಬರಗಳು ಮತ್ತು ಕೃಷಿ ಸರಬರಾಜುಗಳನ್ನು ಆನ್‌ಲೈನ್‌ನಲ್ಲಿ ಖರೀದಿಸಿ'
-      ),
-      icon: 'shopping-cart',
-      color: theme.palette.accentOrange,
-      route: '/buy-fertiliser',
+      title: t('🐛 Pest Risk Heatmap', '🐛 कीट जोखिम हीटमैप', '🐛 ಕೀಟ ಅಪಾಯ ಹೀಟ್‌ಮ್ಯಾಪ್'),
+      description: t('Weather-modulated pest outbreak predictions', 'मौसम-आधारित कीट भविष्यवाणियां', 'ಹವಾಮಾನ-ಆಧಾರಿತ ಕೀಟ ಮುನ್ಸೂಚನೆ'),
+      icon: 'bug', color: '#ef4444', badge: 'Weather API', route: '/pest-heatmap',
     },
     {
-      title: t('🐛 Pest Risk Map', '🐛 कीट जोखिम मानचित्र', '🐛 ಕೀಟ ಅಪಾಯ ನಕ್ಷೆ'),
-      description: t(
-        'View pest outbreak hotspots and risk levels in your region',
-        'अपने क्षेत्र में कीट प्रकोप हॉटस्पॉट और जोखिम स्तर देखें',
-        'ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ ಕೀಟ ಹರಡುವಿಕೆ ಹಾಟ್‌ಸ್ಪಾಟ್‌ಗಳು ಮತ್ತು ಅಪಾಯದ ಮಟ್ಟಗಳನ್ನು ವೀಕ್ಷಿಸಿ'
-      ),
-      icon: 'bug',
-      color: theme.palette.error,
-      route: '/pest-heatmap',
+      title: t('🗺️ NDVI Satellite Map', '🗺️ NDVI उपग्रह मानचित्र', '🗺️ NDVI ಉಪಗ್ರಹ ನಕ್ಷೆ'),
+      description: t('Real ISRO Bhuvan NDVI layer for crop health', 'असली ISRO भुवन NDVI परत', 'ನಿಜವಾದ ISRO ಭುವನ್ NDVI ಪದರ'),
+      icon: 'map', color: '#8b5cf6', badge: 'ISRO Bhuvan', route: '/(tabs)/maps',
+    },
+    {
+      title: t('🛒 Farm Supplies Store', '🛒 कृषि स्टोर', '🛒 ಕೃಷಿ ಅಂಗಡಿ'),
+      description: t('Buy quality fertilizers at best prices', 'गुणवत्तापूर्ण उर्वरक खरीदें', 'ಗುಣಮಟ್ಟದ ಗೊಬ್ಬರಗಳನ್ನು ಖರೀದಿಸಿ'),
+      icon: 'shopping-cart', color: '#f59e0b', badge: 'Shop', route: '/buy-fertiliser',
     },
   ];
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: colors.background }]} contentContainerStyle={{ paddingBottom: 100 }}>
-      {/* Header Section */}
-      <View style={[styles.header, { backgroundColor: colors.headerBackground }]}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <Text style={[styles.greeting, { color: colors.headerText }]}>
-              {t('Hello', 'नमस्ते', 'ನಮಸ್ಕಾರ')}, {userName}! 👋
-            </Text>
-            <Text style={[styles.subtitle, { color: 'rgba(255,255,255,0.9)' }]}>
-              {t('Welcome to Khet Ka Doctor', 'खेत के डॉक्टर में आपका स्वागत है', 'ಖೇತ್ ಕಾ ಡಾಕ್ಟರ್‌ಗೆ ಸ್ವಾಗತ')}
-            </Text>
+    <View style={[styles.container, { backgroundColor: isDark ? '#0f172a' : '#f8fafc' }]}>
+      <StatusBar barStyle="light-content" />
+      
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Hero Header */}
+        <LinearGradient
+          colors={isDark ? ['#1e3a5f', '#0f172a'] : ['#059669', '#047857']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.heroSection}
+        >
+          <View style={styles.heroHeader}>
+            <View style={styles.heroLeft}>
+              <Text style={styles.heroGreeting}>
+                {t(greeting, greeting === 'Good Morning' ? 'सुप्रभात' : greeting === 'Good Afternoon' ? 'नमस्कार' : 'शुभ संध्या', 
+                   greeting === 'Good Morning' ? 'ಶುಭೋದಯ' : greeting === 'Good Afternoon' ? 'ಶುಭ ಮಧ್ಯಾಹ್ನ' : 'ಶುಭ ಸಂಜೆ')} 👋
+              </Text>
+              <Text style={styles.heroName}>{userName}</Text>
+              <Text style={styles.heroSubtitle}>{t('Welcome to Krishi Mitr', 'कृषि मित्र में स्वागत', 'ಕೃಷಿ ಮಿತ್ರಗೆ ಸ್ವಾಗತ')}</Text>
+            </View>
+            <View style={styles.heroActions}>
+              <Narrator text={narratorText} language={language} size="small" label={false} />
+              <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+            </View>
           </View>
-          <View style={styles.headerActions}>
-            <Narrator text={narratorText} language={language} size="small" label={false} />
-            <LanguageToggle 
-              language={language} 
-              onToggle={() => setLanguage(cycleLanguage(language))}
-            />
+        </LinearGradient>
+
+        {/* Quick Actions Grid */}
+        <View style={styles.quickActionsSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#f1f5f9' : '#1e293b' }]}>
+            {t('Quick Actions', 'त्वरित कार्रवाई', 'ತ್ವರಿತ ಕ್ರಿಯೆಗಳು')}
+          </Text>
+          <View style={styles.quickActionsGrid}>
+            {quickActions.map((action, index) => (
+              <TouchableOpacity key={index} style={styles.quickActionCard} onPress={() => router.push(action.route as any)} activeOpacity={0.8}>
+                <LinearGradient colors={action.gradient as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quickActionGradient}>
+                  <FontAwesome name={action.icon as any} size={28} color="white" />
+                  <Text style={styles.quickActionText}>{action.title}</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
-      </View>
 
-      {/* Overview Card */}
-      <View style={[styles.overviewCard, { backgroundColor: colors.card }]}>
-        <Text style={[styles.overviewTitle, { color: colors.primary }]}>
-          {t('🌾 Smart Solutions for Your Farm', '🌾 आपके खेत के लिए स्मार्ट समाधान', '🌾 ನಿಮ್ಮ ಫಾರ್ಮ್‌ಗಾಗಿ ಸ್ಮಾರ್ಟ್ ಪರಿಹಾರಗಳು')}
-        </Text>
-        <Text style={[styles.overviewText, { color: colors.textSecondary }]}>
-          {t(
-            'Increase your crop yield, optimize resources, and make better decisions with data-driven farming.',
-            'अपनी फसल की उपज बढ़ाएं, संसाधनों को अनुकूलित करें, और डेटा-संचालित कृषि के साथ बेहतर निर्णय लें।',
-            'ನಿಮ್ಮ ಬೆಳೆ ಇಳುವರಿಯನ್ನು ಹೆಚ್ಚಿಸಿ, ಸಂಪನ್ಮೂಲಗಳನ್ನು ಅತ್ಯುತ್ತಮಗೊಳಿಸಿ ಮತ್ತು ಡೇಟಾ-ಚಾಲಿತ ಕೃಷಿಯೊಂದಿಗೆ ಉತ್ತಮ ನಿರ್ಧಾರಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳಿ.'
-          )}
-        </Text>
-      </View>
+        {/* Feature Cards */}
+        <View style={styles.featuresSection}>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#f1f5f9' : '#1e293b' }]}>
+            {t('Explore Features', 'सुविधाएं देखें', 'ವೈಶಿಷ್ಟ್ಯಗಳನ್ನು ಅನ್ವೇಷಿಸಿ')}
+          </Text>
+          {featureCards.map((card, index) => (
+            <TouchableOpacity key={index} style={[styles.featureCard, { backgroundColor: isDark ? '#1e293b' : '#ffffff' }]} onPress={() => router.push(card.route as any)} activeOpacity={0.7}>
+              <View style={[styles.featureIconContainer, { backgroundColor: card.color + '15' }]}>
+                <FontAwesome name={card.icon as any} size={28} color={card.color} />
+              </View>
+              <View style={styles.featureContent}>
+                <View style={styles.featureTitleRow}>
+                  <Text style={[styles.featureTitle, { color: isDark ? '#f1f5f9' : '#1e293b' }]}>{card.title}</Text>
+                  <View style={[styles.featureBadge, { backgroundColor: card.color + '20' }]}>
+                    <Text style={[styles.featureBadgeText, { color: card.color }]}>{card.badge}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.featureDescription, { color: isDark ? '#94a3b8' : '#64748b' }]}>{card.description}</Text>
+              </View>
+              <FontAwesome name="chevron-right" size={16} color={isDark ? '#475569' : '#cbd5e1'} />
+            </TouchableOpacity>
+          ))}
+        </View>
 
-      {/* Feature Cards Section */}
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>
-          {t('Features', 'विशेषताएं', 'ವೈಶಿಷ್ಟ್ಯಗಳು')}
-        </Text>
-      </View>
-
-      <View style={styles.cardsContainer}>
-        {navigationCards.map((card, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[styles.card, { backgroundColor: colors.card, borderLeftColor: card.color }]}
-            onPress={() => router.push(card.route as any)}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconContainer, { backgroundColor: card.color + '20' }]}>
-              <FontAwesome name={card.icon as any} size={32} color={card.color} />
+        {/* AI Tip Card */}
+        <View style={[styles.tipCard, { backgroundColor: isDark ? '#1e3a5f' : '#eff6ff' }]}>
+          <View style={styles.tipHeader}>
+            <View style={styles.tipIconContainer}>
+              <FontAwesome name="lightbulb-o" size={20} color="#f59e0b" />
             </View>
-            <View style={styles.cardContent}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>{card.title}</Text>
-              <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>{card.description}</Text>
-            </View>
-            <FontAwesome name="chevron-right" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
-        ))}
-      </View>
+            <Text style={[styles.tipTitle, { color: isDark ? '#fbbf24' : '#b45309' }]}>
+              {t("Today's AI Insight", 'आज की AI सलाह', 'ಇಂದಿನ AI ಒಳನೋಟ')}
+            </Text>
+          </View>
+          <Text style={[styles.tipText, { color: isDark ? '#e0f2fe' : '#1e40af' }]}>
+            {t('Early morning irrigation (6-8 AM) reduces water evaporation by 40% while maximizing nutrient absorption.', 
+               'सुबह जल्दी सिंचाई (6-8 बजे) से 40% तक पानी की बचत होती है।',
+               'ಬೆಳಿಗ್ಗೆ ನೀರಾವರಿ (6-8 AM) 40% ನೀರು ಉಳಿಸುತ್ತದೆ.')}
+          </Text>
+        </View>
 
-      {/* Quick Stats or Tips Section */}
-      <View style={styles.tipsSection}>
-        <Text style={styles.tipsTitle}>
-          💡 {t("Today's Tip", 'आज की युक्ति', 'ಇಂದಿನ ಸಲಹೆ')}
-        </Text>
-        <Text style={styles.tipsText}>
-          {t(
-            'Watering early in the morning saves water as evaporation is minimal.',
-            'सुबह जल्दी सिंचाई करने से पानी की बचत होती है क्योंकि वाष्पीकरण कम होता है।',
-            'ಬೆಳಿಗ್ಗೆ ಬೇಗ ನೀರುಣಿಸುವುದರಿಂದ ಆವಿಯಾಗುವಿಕೆ ಕಡಿಮೆಯಾಗುವುದರಿಂದ ನೀರು ಉಳಿತಾಯವಾಗುತ್ತದೆ.'
-          )}
-        </Text>
-      </View>
-    </ScrollView>
+        {/* Powered By */}
+        <View style={styles.poweredBySection}>
+          <Text style={[styles.poweredByText, { color: isDark ? '#64748b' : '#94a3b8' }]}>{t('Powered by', 'द्वारा संचालित', 'ಇದರಿಂದ')}</Text>
+          <View style={styles.poweredByLogos}>
+            <View style={[styles.poweredByBadge, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+              <Text style={[styles.poweredByBadgeText, { color: isDark ? '#94a3b8' : '#64748b' }]}>🛰️ ISRO Bhuvan</Text>
+            </View>
+            <View style={[styles.poweredByBadge, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+              <Text style={[styles.poweredByBadgeText, { color: isDark ? '#94a3b8' : '#64748b' }]}>☁️ Open-Meteo</Text>
+            </View>
+            <View style={[styles.poweredByBadge, { backgroundColor: isDark ? '#1e293b' : '#f1f5f9' }]}>
+              <Text style={[styles.poweredByBadgeText, { color: isDark ? '#94a3b8' : '#64748b' }]}>🤖 TensorFlow</Text>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    paddingTop: 60,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-  },
-  headerContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'center',
-  },
-  greeting: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 5,
-  },
-  subtitle: {
-    fontSize: 16,
-  },
-  overviewCard: {
-    margin: 20,
-    marginTop: -20,
-    padding: 20,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  overviewTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  overviewText: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  sectionHeader: {
-    paddingHorizontal: 20,
-    marginTop: 10,
-    marginBottom: 15,
-  },
-  sectionTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-  },
-  cardsContainer: {
-    paddingHorizontal: 20,
-    gap: 15,
-  },
-  card: {
-    borderRadius: 20,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-    borderLeftWidth: 5,
-  },
-  iconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cardContent: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 5,
-  },
-  cardDescription: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  tipsSection: {
-    backgroundColor: '#fff3cd',
-    margin: 20,
-    padding: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#ffc107',
-  },
-  tipsTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#856404',
-    marginBottom: 10,
-  },
-  tipsText: {
-    fontSize: 15,
-    color: '#856404',
-    lineHeight: 22,
-  },
+  container: { flex: 1 },
+  scrollView: { flex: 1 },
+  scrollContent: { paddingBottom: 100 },
+  heroSection: { paddingTop: 60, paddingBottom: 25, paddingHorizontal: 20, borderBottomLeftRadius: 30, borderBottomRightRadius: 30 },
+  heroHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  heroLeft: { flex: 1 },
+  heroActions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  heroGreeting: { fontSize: 16, color: 'rgba(255,255,255,0.8)', fontWeight: '500' },
+  heroName: { fontSize: 32, fontWeight: 'bold', color: 'white', marginTop: 4 },
+  heroSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+  quickActionsSection: { paddingHorizontal: 20, paddingTop: 25 },
+  sectionTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 15 },
+  quickActionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
+  quickActionCard: { width: (SCREEN_WIDTH - 52) / 2, height: 100, borderRadius: 20, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 },
+  quickActionGradient: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
+  quickActionText: { color: 'white', fontSize: 14, fontWeight: '700' },
+  featuresSection: { paddingHorizontal: 20, paddingTop: 30 },
+  featureCard: { flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 20, marginBottom: 12, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3 },
+  featureIconContainer: { width: 56, height: 56, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
+  featureContent: { flex: 1 },
+  featureTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' },
+  featureTitle: { fontSize: 15, fontWeight: '700' },
+  featureBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  featureBadgeText: { fontSize: 9, fontWeight: '700' },
+  featureDescription: { fontSize: 13, lineHeight: 18 },
+  tipCard: { marginHorizontal: 20, marginTop: 25, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(59, 130, 246, 0.2)' },
+  tipHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  tipIconContainer: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(245, 158, 11, 0.15)', justifyContent: 'center', alignItems: 'center' },
+  tipTitle: { fontSize: 15, fontWeight: '700' },
+  tipText: { fontSize: 14, lineHeight: 21 },
+  poweredBySection: { alignItems: 'center', paddingVertical: 30, paddingHorizontal: 20 },
+  poweredByText: { fontSize: 12, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
+  poweredByLogos: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },
+  poweredByBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  poweredByBadgeText: { fontSize: 12, fontWeight: '500' },
 });

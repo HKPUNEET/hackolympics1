@@ -88,12 +88,18 @@ function RootLayoutNav({ onboardingComplete, onComplete }: { onboardingComplete:
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+      <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="onboarding/name" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding/location" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding/camera" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding/farm-details" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="irrigation" options={{ headerShown: false }} />
+        <Stack.Screen name="fertiliser" options={{ headerShown: false }} />
+        <Stack.Screen name="buy-fertiliser" options={{ headerShown: false }} />
+        <Stack.Screen name="pest-heatmap" options={{ headerShown: false }} />
+        <Stack.Screen name="satellite-scanner" options={{ headerShown: false }} />
+        <Stack.Screen name="modal" options={{ presentation: 'modal', headerShown: false }} />
       </Stack>
     </ThemeProvider>
   );

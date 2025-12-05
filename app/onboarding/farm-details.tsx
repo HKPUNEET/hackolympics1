@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert, ScrollView } from 'rea
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FontAwesome } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 // Common farm sizes in Karnataka (in Gunthas)
 const GUNTHA_OPTIONS = [5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 160, 200];
@@ -166,13 +167,19 @@ export default function FarmDetailsScreen() {
 
                     {/* Next Button */}
                     <TouchableOpacity
-                        style={[styles.button, (!selectedGuntha || !selectedHP) && styles.buttonDisabled]}
                         onPress={handleNext}
                         disabled={!selectedGuntha || !selectedHP}
                     >
-                        <Text style={styles.buttonText}>
-                            {getText('Next →', 'आगे बढ़ें →', 'ಮುಂದೆ →')}
-                        </Text>
+                        <LinearGradient
+                            colors={(selectedGuntha && selectedHP) ? ['#006400', '#00796B'] : ['#ccc', '#aaa']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 0 }}
+                            style={styles.button}
+                        >
+                            <Text style={styles.buttonText}>
+                                {getText('Next →', 'आगे बढ़ें →', 'ಮುಂದೆ →')}
+                            </Text>
+                        </LinearGradient>
                     </TouchableOpacity>
 
                     {/* Skip Option */}

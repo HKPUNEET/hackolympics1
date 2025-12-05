@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, ScrollView, View, Text, TouchableOpacity, useColorScheme } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import LanguageToggle from '../components/LanguageToggle';
 import Narrator from '../components/Narrator';
 import { theme as AppTheme } from '../constants/Colors';
@@ -34,19 +35,33 @@ export default function BuyFertiliserScreen() {
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
-      <View style={[styles.header, { backgroundColor: colors.headerBackground }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <FontAwesome name="arrow-left" size={24} color={colors.headerText} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.headerText }]}>
+      {/* Gradient Header */}
+      <LinearGradient
+        colors={['#006400', '#1B5E20', '#00796B']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.header}
+      >
+        <View style={styles.headerTop}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <FontAwesome name="arrow-left" size={22} color="white" />
+          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <Narrator text={narratorText} language={language} size="small" label={false} />
+            <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+          </View>
+        </View>
+        <Text style={styles.headerTitle}>
           {t('Buy Fertiliser', 'उर्वरक खरीदें', 'ಗೊಬ್ಬರ ಖರೀದಿಸಿ')}
         </Text>
-        <View style={styles.headerActions}>
-          <Narrator text={narratorText} language={language} size="small" label={false} />
-          <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
+        <Text style={styles.headerSubtitle}>
+          {t('Order fertilizers online', 'ऑनलाइन उर्वरक ऑर्डर करें', 'ಆನ್‌ಲೈನ್ ಗೊಬ್ಬರ ಆರ್ಡರ್ ಮಾಡಿ')}
+        </Text>
+        <View style={styles.headerBadge}>
+          <FontAwesome name="truck" size={12} color="#FFD700" />
+          <Text style={styles.headerBadgeText}>{t('Free Delivery', 'मुफ्त डिलीवरी', 'ಉಚಿತ ಡೆಲಿವರಿ')}</Text>
         </View>
-      </View>
+      </LinearGradient>
 
       <View style={styles.content}>
         <View style={[styles.comingSoon, { backgroundColor: colors.card }]}>
@@ -69,11 +84,16 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 20,
+    paddingBottom: 25,
     paddingHorizontal: 20,
+    borderBottomLeftRadius: 30,
+    borderBottomRightRadius: 30,
+  },
+  headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 12,
   },
   headerActions: {
     flexDirection: 'row',
@@ -81,13 +101,38 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   backButton: {
-    padding: 5,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: 'bold',
-    flex: 1,
-    marginLeft: 15,
+    color: 'white',
+    marginBottom: 5,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.8)',
+    marginBottom: 12,
+  },
+  headerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 15,
+    alignSelf: 'flex-start',
+    gap: 6,
+  },
+  headerBadgeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
   langToggle: {
     backgroundColor: 'white',
@@ -112,6 +157,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 100,
     borderRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
   },
   comingSoonText: {
     fontSize: 28,
