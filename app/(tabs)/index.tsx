@@ -82,6 +82,17 @@ export default function HomeScreen() {
       color: theme.palette.accentOrange,
       route: '/buy-fertiliser',
     },
+    {
+      title: t('🐛 Pest Risk Map', '🐛 कीट जोखिम मानचित्र', '🐛 ಕೀಟ ಅಪಾಯ ನಕ್ಷೆ'),
+      description: t(
+        'View pest outbreak hotspots and risk levels in your region',
+        'अपने क्षेत्र में कीट प्रकोप हॉटस्पॉट और जोखिम स्तर देखें',
+        'ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ ಕೀಟ ಹರಡುವಿಕೆ ಹಾಟ್‌ಸ್ಪಾಟ್‌ಗಳು ಮತ್ತು ಅಪಾಯದ ಮಟ್ಟಗಳನ್ನು ವೀಕ್ಷಿಸಿ'
+      ),
+      icon: 'bug',
+      color: theme.palette.error,
+      route: '/pest-heatmap',
+    },
   ];
 
   return (

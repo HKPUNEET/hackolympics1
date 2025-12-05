@@ -124,11 +124,11 @@ export default function SettingsScreen() {
 
     const t = (en: string, hi: string, kn: string) => getText(language, en, hi, kn);
 
-    // Narrator text
+    // Narrator text - comprehensive description
     const narratorText = t(
-        'Settings page. Here you can update your name, location, farm area in gunthas, and pump capacity in horsepower. Tap save to update your preferences.',
-        'सेटिंग्स पेज। यहां आप अपना नाम, स्थान, गुंठा में खेत का क्षेत्र और हॉर्स पावर में पंप क्षमता अपडेट कर सकते हैं। अपनी पसंद अपडेट करने के लिए सेव पर टैप करें।',
-        'ಸೆಟ್ಟಿಂಗ್ಸ್ ಪುಟ. ಇಲ್ಲಿ ನೀವು ನಿಮ್ಮ ಹೆಸರು, ಸ್ಥಳ, ಗುಂಟೆಯಲ್ಲಿ ಜಮೀನಿನ ವಿಸ್ತೀರ್ಣ ಮತ್ತು ಹಾರ್ಸ್ ಪವರ್‌ನಲ್ಲಿ ಪಂಪ್ ಸಾಮರ್ಥ್ಯವನ್ನು ನವೀಕರಿಸಬಹುದು.'
+        'Settings Page. Here you can update all your profile and farm details. You can change your name at the top. Below that, select your state and city for accurate weather data. You can also update your farm area in Gunthas and pump capacity in Horsepower. These values are used to calculate irrigation recommendations. After making changes, tap Save Settings to update your preferences. The changes will be applied to all other pages in the app.',
+        'सेटिंग्स पेज। यहां आप अपनी सभी प्रोफाइल और खेत की जानकारी अपडेट कर सकते हैं। आप शीर्ष पर अपना नाम बदल सकते हैं। उसके नीचे, सटीक मौसम डेटा के लिए अपना राज्य और शहर चुनें। आप गुंठा में खेत का क्षेत्र और हॉर्स पावर में पंप क्षमता भी अपडेट कर सकते हैं। ये मान सिंचाई सिफारिशों की गणना के लिए उपयोग किए जाते हैं। परिवर्तन करने के बाद, अपनी प्राथमिकताएं अपडेट करने के लिए सेटिंग्स सेव करें टैप करें।',
+        'ಸೆಟ್ಟಿಂಗ್ಸ್ ಪುಟ. ಇಲ್ಲಿ ನಿಮ್ಮ ಎಲ್ಲಾ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಕೃಷಿ ವಿವರಗಳನ್ನು ನವೀಕರಿಸಬಹುದು. ಮೇಲ್ಭಾಗದಲ್ಲಿ ನಿಮ್ಮ ಹೆಸರನ್ನು ಬದಲಾಯಿಸಬಹುದು. ಅದರ ಕೆಳಗೆ, ನಿಖರವಾದ ಹವಾಮಾನ ಡೇಟಾಗಾಗಿ ನಿಮ್ಮ ರಾಜ್ಯ ಮತ್ತು ನಗರವನ್ನು ಆಯ್ಕೆಮಾಡಿ. ಗುಂಟೆಯಲ್ಲಿ ಜಮೀನಿನ ವಿಸ್ತೀರ್ಣ ಮತ್ತು ಹಾರ್ಸ್ ಪವರ್‌ನಲ್ಲಿ ಪಂಪ್ ಸಾಮರ್ಥ್ಯವನ್ನು ಸಹ ನವೀಕರಿಸಬಹುದು. ಈ ಮೌಲ್ಯಗಳನ್ನು ನೀರಾವರಿ ಶಿಫಾರಸುಗಳನ್ನು ಲೆಕ್ಕಾಚಾರ ಮಾಡಲು ಬಳಸಲಾಗುತ್ತದೆ. ಬದಲಾವಣೆಗಳನ್ನು ಮಾಡಿದ ನಂತರ, ನಿಮ್ಮ ಆದ್ಯತೆಗಳನ್ನು ನವೀಕರಿಸಲು ಸೆಟ್ಟಿಂಗ್ಸ್ ಉಳಿಸಿ ಟ್ಯಾಪ್ ಮಾಡಿ.'
     );
 
     const states = Object.keys(INDIAN_LOCATIONS);

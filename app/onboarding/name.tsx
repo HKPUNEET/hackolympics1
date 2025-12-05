@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, useColorScheme } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Alert, useColorScheme, KeyboardAvoidingView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LanguageToggle from '../../components/LanguageToggle';
@@ -55,7 +55,10 @@ export default function NameScreen() {
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <KeyboardAvoidingView 
+            style={[styles.container, { backgroundColor: colors.background }]}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
             <View style={styles.headerActions}>
                 <Narrator text={narratorText} language={language} size="small" label={false} />
                 <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
@@ -72,7 +75,8 @@ export default function NameScreen() {
                     placeholder={t('Enter your name', 'अपना नाम दर्ज करें', 'ನಿಮ್ಮ ಹೆಸರನ್ನು ನಮೂದಿಸಿ')}
                     value={name}
                     onChangeText={setName}
-                    autoFocus
+                    autoCapitalize="words"
+                    returnKeyType="done"
                     placeholderTextColor={colors.textMuted}
                 />
 
@@ -91,7 +95,7 @@ export default function NameScreen() {
                     <View style={[styles.progressDot, { backgroundColor: colors.border }]} />
                 </View>
             </View>
-        </View>
+        </KeyboardAvoidingView>
     );
 }
 

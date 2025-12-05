@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, ScrollView, View, Text, TouchableOpacity, ActivityIndicator, RefreshControl, useColorScheme, Alert, TextInput, Modal } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LanguageToggle from '../components/LanguageToggle';
@@ -131,9 +131,12 @@ export default function FertiliserScreen() {
     'ಗೊಬ್ಬರ ಶಿಫಾರಸು. ನಿಮ್ಮ ಬೆಳೆಗಳಿಗೆ AI ಆಧಾರಿತ ಗೊಬ್ಬರ ವೇಳಾಪಟ್ಟಿ. ಯೂರಿಯಾ, DAP, MOP ಮತ್ತು ಸತು ಸಲ್ಫೇಟ್ ಅವಶ್ಯಕತೆಗಳು.'
   );
 
-  useEffect(() => {
-    loadSoilData();
-  }, []);
+  // Reload soil data every time screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadSoilData();
+    }, [])
+  );
 
   const loadSoilData = async () => {
     try {
@@ -142,13 +145,15 @@ export default function FertiliserScreen() {
         const data = JSON.parse(stored);
         setSoilData(data);
         setHasData(true);
+        console.log('Loaded soil data from OCR:', data);
       } else {
         // Default values if no soil data
-        setSoilData({ n: 28, p: 67, k: 78, ph: 7.1 });
+        setSoilData({ n: 305, p: 36, k: 69, ph: 6.39 });
+        setHasData(false);
       }
     } catch (error) {
       console.error('Error loading soil data:', error);
-      setSoilData({ n: 28, p: 67, k: 78, ph: 7.1 });
+      setSoilData({ n: 305, p: 36, k: 69, ph: 6.39 });
     }
   };
 
@@ -309,12 +314,22 @@ export default function FertiliserScreen() {
       </View>
 
       <View style={styles.content}>
+        {/* OCR Data Banner */}
+        {hasData && (
+          <View style={[styles.ocrBanner, { backgroundColor: colors.primary + '20', borderColor: colors.primary }]}>
+            <FontAwesome name="check-circle" size={18} color={colors.primary} />
+            <Text style={[styles.ocrBannerText, { color: colors.primary }]}>
+              {getText('✓ Soil data loaded from OCR scan', '✓ OCR स्कैन से मिट्टी का डेटा लोड किया गया', '✓ OCR ಸ್ಕ್ಯಾನ್‌ನಿಂದ ಮಣ್ಣಿನ ಡೇಟಾ ಲೋಡ್ ಆಗಿದೆ')}
+            </Text>
+          </View>
+        )}
+
         {/* Soil Data Card - Editable */}
         <View style={[styles.dataCard, { backgroundColor: colors.card }]}>
           <View style={styles.dataHeader}>
             <FontAwesome name="leaf" size={24} color={colors.primary} />
             <Text style={[styles.dataTitle, { color: colors.text }]}>
-              {getText('Soil Data', 'मिट्टी का डेटा', 'ಮಣ್ಣಿನ ಡೇಟಾ')}
+              {getText('Soil Data (from OCR)', 'मिट्टी का डेटा (OCR से)', 'ಮಣ್ಣಿನ ಡೇಟಾ (OCR ನಿಂದ)')}
             </Text>
             <Text style={[styles.editHint, { color: colors.textSecondary }]}>
               {getText('(tap to edit)', '(संपादित करें)', '(ಎಡಿಟ್ ಮಾಡಿ)')}
@@ -696,6 +711,19 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 15,
+  },
+  ocrBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 15,
+    gap: 10,
+  },
+  ocrBannerText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   dataCard: {
     borderRadius: 15,

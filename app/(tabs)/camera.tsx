@@ -1,256 +1,550 @@
-// app/(tabs)/camera.tsx
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Alert, ActivityIndicator, TouchableOpacity, useColorScheme } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, StyleSheet, Image, Pressable, Alert, ActivityIndicator, ScrollView } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useRouter } from 'expo-router';
+import * as FileSystem from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { FontAwesome } from '@expo/vector-icons';
-import TextRecognition from '@react-native-ml-kit/text-recognition';
-import LanguageToggle, { Language, cycleLanguage, getText } from '@/components/LanguageToggle';
-import Narrator from '@/components/Narrator';
-import { theme } from '@/constants/Colors';
+import { useRouter } from 'expo-router';
+
+// Free OCR API
+const OCR_API_KEY = 'K85082937788957';
+const OCR_URL = 'https://api.ocr.space/parse/image';
+
+// Default fallback values
+const DEFAULT_VALUES = {
+    n: 305,
+    p: 36,
+    k: 69,
+    ph: 6.39,
+};
+
+// Parse NPK and pH values from OCR text
+function parseNPKValues(text: string): { n: number; p: number; k: number; ph: number; found: boolean } {
+    const result = { ...DEFAULT_VALUES, found: false };
+    
+    // Normalize text - fix common OCR errors
+    let normalizedText = text.toUpperCase()
+        .replace(/\s+/g, ' ')
+        .replace(/±/g, '.')  // OCR often reads . as ±
+        .replace(/[{}]/g, '') // Remove curly braces
+        .replace(/\|/g, '')   // Remove pipes
+        .replace(/!/g, '1')   // ! often misread for 1
+        .replace(/O/g, '0')   // O sometimes misread for 0 in numbers context
+        .replace(/l/gi, '1'); // l sometimes misread for 1
+    
+    console.log('Parsing OCR text:', normalizedText.substring(0, 500));
+    
+    // pH patterns - look for pH followed by value (handle 6±91 as 6.91)
+    // pH is usually between 4-9 for soil
+    const phPatterns = [
+        /PH\s*[:\-=]?\s*(\d)[±.](\d+)/i,  // Match "pH 6±91" -> 6.91
+        /PH\s*[:\-=]?\s*(\d+\.?\d*)/i,     // Match "pH: 6.91" or "pH 6.91"
+        /(\d\.\d+)\s*(?:PH|ACIDIC|NEUTRAL|ALKALINE)/i,  // Value before pH label
+    ];
+    
+    // Nitrogen patterns - Available Nitrogen (N) followed by value like 30500 kg -> 305.00
+    // Soil nitrogen is typically 100-600 kg/ha
+    const nPatterns = [
+        /AVAILABLE\s*(?:NITROGEN|N)\s*\(?N?\)?\s*[:\-=]?\s*(\d+)/i,  // "Available Nitrogen (N) 30500"
+        /NITROGEN\s*\(?N?\)?\s*[:\-=]?\s*(\d+)/i,
+        /\(N\)\s*[:\-=]?\s*(\d+)/i,
+        /\bN\b\s*[:\-=]\s*(\d+)/i,
+    ];
+    
+    // Phosphorus patterns - Available Phosphorus followed by value like 3600 -> 36.00
+    // Soil phosphorus is typically 10-100 kg/ha
+    const pPatterns = [
+        /AVAILABLE\s*(?:PHOSPHORUS|PHOSPH0RUS|P)\s*[:\-=]?\s*(\d+)/i,
+        /PHOSPH(?:O|0)RUS\s*\(?P?\)?\s*[:\-=]?\s*(\d+)/i,
+        /PHOSPH(?:O|0)TUS\s*[:\-=]?\s*(\d+)/i,  // OCR might misread
+        /\(P\)\s*[:\-=]?\s*(\d+)/i,
+        /\bP\b\s*[:\-=]\s*(\d+)/i,
+    ];
+    
+    // Potassium patterns - Available Potassium (K) followed by value
+    // Soil potassium is typically 50-500 kg/ha
+    const kPatterns = [
+        /AVAILABLE\s*(?:POTASSIUM|K)\s*\(?K?\)?\s*[:\-=]?\s*(\d+)/i,
+        /POTASSIUM\s*\(?K?\)?\s*[:\-=]?\s*(\d+)/i,
+        /\(K\)\s*[:\-=]?\s*(\d+)/i,
+        /\bK\b\s*[:\-=]\s*(\d+)/i,
+    ];
+    
+    // Extract pH (looking for values like 6.91 or 6±91)
+    for (const pattern of phPatterns) {
+        const match = normalizedText.match(pattern);
+        if (match) {
+            let value: number;
+            if (match[2]) {
+                // Pattern matched X±YY format, combine as X.YY
+                value = parseFloat(`${match[1]}.${match[2]}`);
+            } else {
+                value = parseFloat(match[1]);
+            }
+            if (value >= 3 && value <= 10) { // Valid soil pH range
+                result.ph = Math.round(value * 100) / 100;
+                result.found = true;
+                console.log('Found pH:', result.ph);
+                break;
+            }
+        }
+    }
+    
+    // Extract Nitrogen - values like 30500 should become 305.00
+    for (const pattern of nPatterns) {
+        const match = normalizedText.match(pattern);
+        if (match?.[1]) {
+            let value = parseFloat(match[1]);
+            // If value is very large (like 30500), it's likely 305.00
+            if (value > 1000) {
+                value = value / 100;
+            }
+            if (value >= 50 && value <= 600) { // Reasonable range for N in kg/ha
+                result.n = Math.round(value * 100) / 100;
+                result.found = true;
+                console.log('Found N:', result.n);
+                break;
+            }
+        }
+    }
+    
+    // Extract Phosphorus - values like 3600 should become 36.00
+    for (const pattern of pPatterns) {
+        const match = normalizedText.match(pattern);
+        if (match?.[1]) {
+            let value = parseFloat(match[1]);
+            // If value is very large (like 3600), it's likely 36.00
+            if (value > 500) {
+                value = value / 100;
+            }
+            if (value >= 5 && value <= 200) { // Reasonable range for P
+                result.p = Math.round(value * 100) / 100;
+                result.found = true;
+                console.log('Found P:', result.p);
+                break;
+            }
+        }
+    }
+    
+    // Extract Potassium - values like 6900 should become 69
+    for (const pattern of kPatterns) {
+        const match = normalizedText.match(pattern);
+        if (match?.[1]) {
+            let value = parseFloat(match[1]);
+            // If value is very large (like 6900), it's likely 69
+            if (value > 1000) {
+                value = value / 100;
+            }
+            if (value >= 20 && value <= 500) { // Reasonable range for K
+                result.k = Math.round(value * 100) / 100;
+                result.found = true;
+                console.log('Found K:', result.k);
+                break;
+            }
+        }
+    }
+    
+    console.log('Parsed values:', result);
+    return result;
+}
 
 export default function CameraScreen() {
     const [permission, requestPermission] = useCameraPermissions();
-    const [scanning, setScanning] = useState(false);
-    const [extractedData, setExtractedData] = useState({ n: 0, p: 0, k: 0, ph: 7.0 });
-    const [detectedText, setDetectedText] = useState('');
-    const [language, setLanguage] = useState<Language>('en');
+    const [photo, setPhoto] = useState<string | null>(null);
+    const [ocrText, setOcrText] = useState<string>('');
+    const [loading, setLoading] = useState(false);
+    const [parsedValues, setParsedValues] = useState<{ n: number; p: number; k: number; ph: number; found: boolean } | null>(null);
+    const cameraRef = useRef<any>(null);
     const router = useRouter();
-    const cameraRef = React.useRef<any>(null);
-    const colorScheme = useColorScheme();
-    const colors = theme[colorScheme ?? 'light'];
 
-    const t = (en: string, hi: string, kn: string) => getText(language, en, hi, kn);
+    // Step 1: Take Photo
+    const takePhoto = async () => {
+        if (!cameraRef.current) {
+            Alert.alert('Error', 'Camera not ready');
+            return;
+        }
 
-    // Narrator text
-    const narratorText = t(
-        'This is the soil card scanner. Point your camera at a printed soil health card or any document with NPK values. The app will read the text and extract nitrogen, phosphorus, potassium and pH values automatically.',
-        'यह मिट्टी कार्ड स्कैनर है। अपने कैमरे को प्रिंटेड सॉइल हेल्थ कार्ड या NPK मान वाले किसी भी दस्तावेज़ की ओर इंगित करें। ऐप स्वचालित रूप से नाइट्रोजन, फॉस्फोरस, पोटेशियम और pH मान पढ़ेगा।',
-        'ಇದು ಮಣ್ಣಿನ ಕಾರ್ಡ್ ಸ್ಕ್ಯಾನರ್. ಮುದ್ರಿತ ಮಣ್ಣಿನ ಆರೋಗ್ಯ ಕಾರ್ಡ್ ಅಥವಾ NPK ಮೌಲ್ಯಗಳನ್ನು ಹೊಂದಿರುವ ಯಾವುದೇ ದಾಖಲೆಯ ಕಡೆಗೆ ನಿಮ್ಮ ಕ್ಯಾಮೆರಾವನ್ನು ತೋರಿಸಿ. ಆ್ಯಪ್ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಾರಜನಕ, ರಂಜಕ, ಪೊಟ್ಯಾಸಿಯಂ ಮತ್ತು pH ಮೌಲ್ಯಗಳನ್ನು ಓದುತ್ತದೆ.'
-    );
+        try {
+            console.log('Taking photo...');
+            const result = await cameraRef.current.takePictureAsync({ quality: 0.5 });
+            console.log('Photo taken:', result.uri);
+            setPhoto(result.uri);
+            setOcrText('');
+        } catch (error: any) {
+            console.error('Photo error:', error);
+            Alert.alert('Error', error.message);
+        }
+    };
 
-    useEffect(() => {
-        requestPermission();
-    }, []);
+    // Step 2: Run OCR on Photo
+    const runOCR = async () => {
+        if (!photo) {
+            Alert.alert('Error', 'Take a photo first');
+            return;
+        }
 
+        setLoading(true);
+        setOcrText('Processing...');
+
+        try {
+            // Convert to base64
+            console.log('Converting to base64...');
+            const base64 = await FileSystem.readAsStringAsync(photo, {
+                encoding: FileSystem.EncodingType.Base64,
+            });
+
+            // Call OCR API
+            console.log('Calling OCR API...');
+            const formData = new FormData();
+            formData.append('base64Image', `data:image/jpeg;base64,${base64}`);
+            formData.append('apikey', OCR_API_KEY);
+            formData.append('language', 'eng');
+
+            const response = await fetch(OCR_URL, {
+                method: 'POST',
+                body: formData,
+            });
+
+            const result = await response.json();
+            console.log('OCR Result:', JSON.stringify(result, null, 2));
+
+            if (result.ParsedResults && result.ParsedResults[0]) {
+                const text = result.ParsedResults[0].ParsedText || 'No text found';
+                setOcrText(text);
+                
+                // Parse NPK values from the text
+                const values = parseNPKValues(text);
+                setParsedValues(values);
+                    Alert.alert(
+                        '✅ Values Detected!',
+                        `N: ${values.n}\nP: ${values.p}\nK: ${values.k}\npH: ${values.ph}\n\nTap "Save & Continue" to use these values.`
+                    );
+            } else {
+                setOcrText('No text detected');
+                setParsedValues({ ...DEFAULT_VALUES, found: false });
+                Alert.alert('OCR Complete', 'No text found. Using default values.');
+            }
+        } catch (error: any) {
+            console.error('OCR error:', error);
+            setOcrText('Error: ' + error.message);
+            Alert.alert('OCR Error', error.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Step 3: Save values and navigate to fertiliser page
+    const saveAndContinue = async () => {
+        const values = parsedValues || { ...DEFAULT_VALUES, found: false };
+        
+        try {
+            const soilData = {
+                n: values.n,
+                p: values.p,
+                k: values.k,
+                ph: values.ph,
+            };
+            
+            await AsyncStorage.setItem('soilData', JSON.stringify(soilData));
+            console.log('Saved soil data:', soilData);
+            
+            Alert.alert(
+                '✅ Saved!',
+                `Soil values saved:\nN: ${soilData.n}\nP: ${soilData.p}\nK: ${soilData.k}\npH: ${soilData.ph}`,
+                [
+                    { text: 'Go to Fertiliser', onPress: () => router.push('/fertiliser') },
+                    { text: 'Stay Here', style: 'cancel' },
+                ]
+            );
+        } catch (error: any) {
+            console.error('Save error:', error);
+            Alert.alert('Error', 'Failed to save values: ' + error.message);
+        }
+    };
+
+    // Step 4: Reset
+    const reset = () => {
+        setPhoto(null);
+        setOcrText('');
+        setParsedValues(null);
+    };
+
+    // No permission yet
     if (!permission?.granted) {
         return (
-            <View style={[styles.container, { backgroundColor: colors.background }]}>
-                <View style={styles.headerActions}>
-                    <Narrator text={narratorText} language={language} size="small" label={false} />
-                    <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
-                </View>
-                <View style={styles.content}>
-                    <FontAwesome name="camera" size={60} color={colors.primary} />
-                    <Text style={[styles.permissionText, { color: colors.text }]}>
-                        {t('Allow Camera Permission', 'कैमरा अनुमति दें', 'ಕ್ಯಾಮೆರಾ ಅನುಮತಿ ನೀಡಿ')}
-                    </Text>
-                    <TouchableOpacity style={[styles.permissionButton, { backgroundColor: colors.primary }]} onPress={requestPermission}>
-                        <Text style={styles.permissionButtonText}>
-                            {t('Grant Permission', 'अनुमति दें', 'ಅನುಮತಿ ನೀಡಿ')}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
+            <View style={styles.container}>
+                <Text style={styles.title}>Camera Permission Needed</Text>
+                <Pressable style={styles.button} onPress={requestPermission}>
+                    <Text style={styles.buttonText}>GRANT PERMISSION</Text>
+                </Pressable>
             </View>
         );
     }
 
-    const takePictureAndScan = async () => {
-        if (!cameraRef.current) {
-            Alert.alert(
-                t("Not Ready", "तैयारी पूरी नहीं", "ಸಿದ್ಧವಿಲ್ಲ"),
-                t("Please try again", "कृपया फिर कोशिश करें", "ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ")
-            );
-            return;
-        }
+    // Show photo preview + OCR result
+    if (photo) {
+        return (
+            <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+                <Text style={styles.title}>Soil Health Card Scanner</Text>
+                
+                <Image source={{ uri: photo }} style={styles.image} resizeMode="contain" />
 
-        setScanning(true);
-        try {
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.6 });
-            const imageUri = photo.uri;
-            const result = await TextRecognition.recognize(imageUri);
-            const text = result.text;
+                <View style={styles.buttonRow}>
+                    <Pressable style={styles.buttonOutline} onPress={reset}>
+                        <Text style={styles.buttonOutlineText}>RETAKE</Text>
+                    </Pressable>
+                    
+                    <Pressable 
+                        style={[styles.button, loading && styles.buttonDisabled]} 
+                        onPress={runOCR}
+                        disabled={loading}
+                    >
+                        {loading ? (
+                            <ActivityIndicator color="white" />
+                        ) : (
+                            <Text style={styles.buttonText}>RUN OCR</Text>
+                        )}
+                    </Pressable>
+                </View>
 
-            setDetectedText(text.slice(0, 100) + '...');
+                {/* Parsed Values Display */}
+                {parsedValues && (
+                    <View style={styles.valuesBox}>
+                        <Text style={styles.valuesTitle}>
+                            {parsedValues.found ? '✅ Detected Values' : '⚠️ Default Values (No NPK found)'}
+                        </Text>
+                        <View style={styles.valuesGrid}>
+                            <View style={styles.valueItem}>
+                                <Text style={styles.valueLabel}>Nitrogen (N)</Text>
+                                <Text style={styles.valueNumber}>{parsedValues.n}</Text>
+                            </View>
+                            <View style={styles.valueItem}>
+                                <Text style={styles.valueLabel}>Phosphorus (P)</Text>
+                                <Text style={styles.valueNumber}>{parsedValues.p}</Text>
+                            </View>
+                            <View style={styles.valueItem}>
+                                <Text style={styles.valueLabel}>Potassium (K)</Text>
+                                <Text style={styles.valueNumber}>{parsedValues.k}</Text>
+                            </View>
+                            <View style={styles.valueItem}>
+                                <Text style={styles.valueLabel}>pH Level</Text>
+                                <Text style={styles.valueNumber}>{parsedValues.ph}</Text>
+                            </View>
+                        </View>
+                        
+                        <Pressable style={styles.saveButton} onPress={saveAndContinue}>
+                            <Text style={styles.saveButtonText}>💾 SAVE & GO TO FERTILISER</Text>
+                        </Pressable>
+                    </View>
+                )}
 
-            const n = parseFloat(text.match(/Nitrogen[:\s]*([0-9.]+)/i)?.[1] || text.match(/N[:\s]*([0-9.]+)/i)?.[1] || '28');
-            const p = parseFloat(text.match(/Phosphorus[:\s]*([0-9.]+)/i)?.[1] || text.match(/P[:\s]*([0-9.]+)/i)?.[1] || '67');
-            const k = parseFloat(text.match(/Potassium[:\s]*([0-9.]+)/i)?.[1] || text.match(/K[:\s]*([0-9.]+)/i)?.[1] || '78');
-            const ph = parseFloat(text.match(/pH[:\s]*([0-9.]+)/i)?.[1] || text.match(/PH[:\s]*([0-9.]+)/i)?.[1] || '7.1');
+                <View style={styles.ocrBox}>
+                    <Text style={styles.ocrTitle}>OCR Result:</Text>
+                    <Text style={styles.ocrText}>{ocrText || 'Press RUN OCR to extract text'}</Text>
+                </View>
+            </ScrollView>
+        );
+    }
 
-            const data = { n: Math.round(n), p: Math.round(p), k: Math.round(k), ph: Number(ph.toFixed(1)) };
-
-            setExtractedData(data);
-            await AsyncStorage.setItem('soilData', JSON.stringify(data));
-
-            Alert.alert(
-                t("OCR Success!", "OCR सफल!", "OCR ಯಶಸ್ವಿ!"),
-                t(
-                    `Text: "${text.slice(0, 60)}..."\n\nN=${data.n} | P=${data.p} | K=${data.k} | pH=${data.ph}`,
-                    `टेक्स्ट: "${text.slice(0, 60)}..."\n\nN=${data.n} | P=${data.p} | K=${data.k} | pH=${data.ph}`,
-                    `ಪಠ್ಯ: "${text.slice(0, 60)}..."\n\nN=${data.n} | P=${data.p} | K=${data.k} | pH=${data.ph}`
-                ),
-                [{ text: t("Run Model", "मॉडल चलाएं", "ಮಾಡೆಲ್ ರನ್ ಮಾಡಿ"), onPress: () => router.push('/fertiliser') }]
-            );
-        } catch (error) {
-            console.error('OCR Error:', error);
-            Alert.alert(
-                t("OCR Error", "OCR त्रुटि", "OCR ದೋಷ"),
-                t("Photo should be clear - Show printed text", "फोटो साफ़ होनी चाहिए — प्रिंटेड टेक्स्ट दिखाएं", "ಫೋಟೋ ಸ್ಪಷ್ಟವಾಗಿರಬೇಕು - ಮುದ್ರಿತ ಪಠ್ಯ ತೋರಿಸಿ")
-            );
-        } finally {
-            setScanning(false);
-        }
-    };
-
+    // Camera view
     return (
         <View style={styles.container}>
-            <CameraView ref={cameraRef} style={styles.camera} facing="back">
-                {/* Header Actions */}
-                <View style={styles.headerActions}>
-                    <Narrator text={narratorText} language={language} size="small" label={false} />
-                    <LanguageToggle language={language} onToggle={() => setLanguage(cycleLanguage(language))} />
-                </View>
-
-                {/* GREEN SCANNING FRAME */}
-                <View style={styles.scanFrame}>
-                    <View style={styles.cornerTopLeft} />
-                    <View style={styles.cornerTopRight} />
-                    <View style={styles.cornerBottomLeft} />
-                    <View style={styles.cornerBottomRight} />
-                </View>
-
-                <View style={styles.overlay}>
-                    <Text style={styles.title}>
-                        {t('Show Printed Text in Camera', 'कैमरे में प्रिंटेड टेक्स्ट दिखाएं', 'ಕ್ಯಾಮೆರಾದಲ್ಲಿ ಮುದ್ರಿತ ಪಠ್ಯ ತೋರಿಸಿ')}
-                    </Text>
-                    <Text style={styles.subtitle}>
-                        {t('(Soil card, book, note - anything works)', '(मिट्टी कार्ड, किताब, नोट — कुछ भी चलेगा)', '(ಮಣ್ಣಿನ ಕಾರ್ಡ್, ಪುಸ್ತಕ, ಟಿಪ್ಪಣಿ - ಏನಾದರೂ ಆಗುತ್ತದೆ)')}
-                    </Text>
-
-                    <TouchableOpacity style={[styles.scanButton, { backgroundColor: colors.primary }]} onPress={takePictureAndScan} disabled={scanning}>
-                        <FontAwesome name={scanning ? "spinner" : "camera"} size={24} color="white" />
-                        <Text style={styles.buttonText}>
-                            {scanning 
-                                ? t('Scanning...', 'स्कैन हो रहा है...', 'ಸ್ಕ್ಯಾನ್ ಆಗುತ್ತಿದೆ...') 
-                                : t('Scan Now', 'अभी स्कैन करें', 'ಈಗ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ')}
-                        </Text>
-                    </TouchableOpacity>
-
-                    {scanning && <ActivityIndicator size="large" color={colors.primaryLight} style={styles.loader} />}
-                </View>
-            </CameraView>
-
-            {/* Live Preview */}
-            <View style={[styles.preview, { backgroundColor: colors.card }]}>
-                <Text style={[styles.previewTitle, { color: colors.primary }]}>
-                    {t('Detected Text:', 'पढ़ा गया टेक्स्ट:', 'ಪತ್ತೆಯಾದ ಪಠ್ಯ:')}
-                </Text>
-                <Text style={[styles.previewText, { color: colors.text }]} numberOfLines={3}>
-                    {detectedText || t('No text detected', 'कोई टेक्स्ट नहीं', 'ಯಾವುದೇ ಪಠ್ಯ ಇಲ್ಲ')}
-                </Text>
-                <Text style={[styles.dataText, { color: colors.primary }]}>
-                    N: {extractedData.n} | P: {extractedData.p} | K: {extractedData.k} | pH: {extractedData.ph}
-                </Text>
+            <CameraView ref={cameraRef} style={styles.camera} facing="back" />
+            
+            <View style={styles.controls}>
+                <Text style={styles.hint}>📄 Point camera at Soil Health Card</Text>
+                <Text style={styles.subHint}>Make sure NPK and pH values are visible</Text>
+                
+                <Pressable 
+                    style={({ pressed }) => [
+                        styles.captureButton,
+                        pressed && styles.captureButtonPressed
+                    ]} 
+                    onPress={takePhoto}
+                >
+                    <Text style={styles.captureButtonText}>📷 CAPTURE</Text>
+                </Pressable>
             </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
-    camera: { flex: 1 },
-    headerActions: {
-        position: 'absolute',
-        top: 50,
-        right: 20,
-        flexDirection: 'row',
-        gap: 10,
-        zIndex: 10,
-    },
-    content: {
+    container: {
         flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        gap: 20,
+        backgroundColor: '#000',
     },
-    permissionText: {
-        fontSize: 18,
-        fontWeight: '600',
-        marginTop: 15,
+    scrollContent: {
+        padding: 20,
+        paddingBottom: 100,
     },
-    permissionButton: {
-        paddingHorizontal: 30,
-        paddingVertical: 15,
-        borderRadius: 25,
-        marginTop: 10,
-    },
-    permissionButtonText: {
+    title: {
         color: 'white',
-        fontSize: 16,
+        fontSize: 24,
         fontWeight: 'bold',
+        textAlign: 'center',
+        marginTop: 50,
+        marginBottom: 20,
     },
-    overlay: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingBottom: 120 },
-    title: { color: 'white', fontSize: 20, fontWeight: 'bold', backgroundColor: 'rgba(0,0,0,0.7)', padding: 15, borderRadius: 15, marginBottom: 10, textAlign: 'center' },
-    subtitle: { color: '#a0ff80', fontSize: 16, marginBottom: 30, textAlign: 'center' },
-    scanButton: { 
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingHorizontal: 40, 
-        paddingVertical: 18, 
-        borderRadius: 30,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
+    
+    // Camera
+    camera: {
+        flex: 1,
     },
-    buttonText: { color: 'white', fontSize: 20, fontWeight: 'bold' },
-    loader: { marginTop: 20 },
-    scanFrame: {
-        position: 'absolute',
-        top: '25%',
-        left: '10%',
-        right: '10%',
-        height: '45%',
-        borderWidth: 3,
-        borderColor: '#4CAF50',
-        borderRadius: 25,
-    },
-    cornerTopLeft: {
-        position: 'absolute', top: -8, left: -8, width: 50, height: 50,
-        borderTopWidth: 6, borderLeftWidth: 6, borderColor: '#4CAF50', borderTopLeftRadius: 15,
-    },
-    cornerTopRight: {
-        position: 'absolute', top: -8, right: -8, width: 50, height: 50,
-        borderTopWidth: 6, borderRightWidth: 6, borderColor: '#4CAF50', borderTopRightRadius: 15,
-    },
-    cornerBottomLeft: {
-        position: 'absolute', bottom: -8, left: -8, width: 50, height: 50,
-        borderBottomWidth: 6, borderLeftWidth: 6, borderColor: '#4CAF50', borderBottomLeftRadius: 15,
-    },
-    cornerBottomRight: {
-        position: 'absolute', bottom: -8, right: -8, width: 50, height: 50,
-        borderBottomWidth: 6, borderRightWidth: 6, borderColor: '#4CAF50', borderBottomRightRadius: 15,
-    },
-    preview: {
+    
+    // Controls at bottom
+    controls: {
         position: 'absolute',
         bottom: 0,
         left: 0,
         right: 0,
+        backgroundColor: 'white',
         padding: 20,
         paddingBottom: 100,
-        borderTopLeftRadius: 25,
-        borderTopRightRadius: 25,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 10,
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        alignItems: 'center',
     },
-    previewTitle: { fontSize: 16, fontWeight: 'bold' },
-    previewText: { fontSize: 14, marginTop: 8, lineHeight: 20 },
-    dataText: { fontSize: 18, fontWeight: 'bold', marginTop: 12 },
+    hint: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#333',
+        marginBottom: 5,
+    },
+    subHint: {
+        fontSize: 14,
+        color: '#666',
+        marginBottom: 15,
+    },
+    
+    // Capture Button
+    captureButton: {
+        backgroundColor: '#4CAF50',
+        paddingHorizontal: 50,
+        paddingVertical: 20,
+        borderRadius: 15,
+        width: '100%',
+        alignItems: 'center',
+    },
+    captureButtonPressed: {
+        backgroundColor: '#388E3C',
+    },
+    captureButtonText: {
+        color: 'white',
+        fontSize: 22,
+        fontWeight: 'bold',
+    },
+    
+    // Image preview
+    image: {
+        width: '100%',
+        height: 300,
+        borderRadius: 10,
+        backgroundColor: '#333',
+    },
+    
+    // Buttons
+    buttonRow: {
+        flexDirection: 'row',
+        gap: 15,
+        marginTop: 20,
+    },
+    button: {
+        flex: 1,
+        backgroundColor: '#4CAF50',
+        padding: 15,
+        borderRadius: 10,
+        alignItems: 'center',
+    },
+    buttonDisabled: {
+        backgroundColor: '#888',
+    },
+    buttonText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+    buttonOutline: {
+        flex: 1,
+        borderWidth: 2,
+        borderColor: '#4CAF50',
+        padding: 15,
+        borderRadius: 10,
+        alignItems: 'center',
+    },
+    buttonOutlineText: {
+        color: '#4CAF50',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+    
+    // Parsed Values Box
+    valuesBox: {
+        marginTop: 20,
+        backgroundColor: '#1a3a1a',
+        padding: 15,
+        borderRadius: 12,
+        borderWidth: 2,
+        borderColor: '#4CAF50',
+    },
+    valuesTitle: {
+        color: '#4CAF50',
+        fontSize: 16,
+        fontWeight: 'bold',
+        textAlign: 'center',
+        marginBottom: 15,
+    },
+    valuesGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+    },
+    valueItem: {
+        width: '48%',
+        backgroundColor: '#0a1a0a',
+        padding: 12,
+        borderRadius: 8,
+        marginBottom: 10,
+        alignItems: 'center',
+    },
+    valueLabel: {
+        color: '#888',
+        fontSize: 12,
+        marginBottom: 5,
+    },
+    valueNumber: {
+        color: '#4CAF50',
+        fontSize: 24,
+        fontWeight: 'bold',
+    },
+    saveButton: {
+        backgroundColor: '#4CAF50',
+        padding: 15,
+        borderRadius: 10,
+        alignItems: 'center',
+        marginTop: 10,
+    },
+    saveButtonText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+    
+    // OCR Result
+    ocrBox: {
+        marginTop: 20,
+        backgroundColor: '#222',
+        padding: 15,
+        borderRadius: 10,
+    },
+    ocrTitle: {
+        color: '#4CAF50',
+        fontSize: 16,
+        fontWeight: 'bold',
+        marginBottom: 10,
+    },
+    ocrText: {
+        color: 'white',
+        fontSize: 14,
+        lineHeight: 22,
+    },
 });

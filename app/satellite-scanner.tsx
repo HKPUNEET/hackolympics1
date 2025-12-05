@@ -374,11 +374,11 @@ export default function SatelliteScannerScreen() {
     return en;
   };
 
-  // Narrator text
+  // Narrator text - comprehensive description
   const narratorText = getText(
-    'Satellite Field Scanner. Draw your farm boundaries on the map or select an acre size. Tap scan to analyze crop health using satellite imagery.',
-    'उपग्रह क्षेत्र स्कैनर। मानचित्र पर अपने खेत की सीमाएँ बनाएँ या एकड़ आकार चुनें। उपग्रह चित्रों से फसल स्वास्थ्य विश्लेषण के लिए स्कैन टैप करें।',
-    'ಉಪಗ್ರಹ ಕ್ಷೇತ್ರ ಸ್ಕ್ಯಾನರ್. ನಕ್ಷೆಯಲ್ಲಿ ನಿಮ್ಮ ಕೃಷಿ ಗಡಿಗಳನ್ನು ಗುರುತಿಸಿ ಅಥವಾ ಎಕರೆ ಗಾತ್ರ ಆಯ್ಕೆಮಾಡಿ. ಉಪಗ್ರಹ ಚಿತ್ರಗಳಿಂದ ಬೆಳೆ ಆರೋಗ್ಯ ವಿಶ್ಲೇಷಣೆಗೆ ಸ್ಕ್ಯಾನ್ ಟ್ಯಾಪ್ ಮಾಡಿ.'
+    'Satellite Field Scanner. This page helps you analyze your crop health using satellite imagery. First, select your farm size in acres using the buttons below. The purple rectangle shows your selected area on the map. You can drag the map to position your farm. Tap Scan Area to start the satellite analysis. The results will show NDVI health index with green, yellow, and red zones. Green zones are healthy, yellow needs attention, and red zones may have zinc or iron deficiency. After scanning, you can see how many kilograms of zinc and iron fertilizer you need.',
+    'उपग्रह क्षेत्र स्कैनर। यह पेज उपग्रह चित्रों का उपयोग करके आपकी फसल के स्वास्थ्य का विश्लेषण करने में मदद करता है। पहले, नीचे दिए गए बटनों का उपयोग करके एकड़ में अपना खेत का आकार चुनें। बैंगनी आयत मानचित्र पर आपका चयनित क्षेत्र दिखाता है। आप अपने खेत को स्थित करने के लिए मानचित्र को खींच सकते हैं। उपग्रह विश्लेषण शुरू करने के लिए स्कैन क्षेत्र टैप करें। परिणाम हरे, पीले और लाल क्षेत्रों के साथ NDVI स्वास्थ्य सूचकांक दिखाएंगे। हरे क्षेत्र स्वस्थ हैं, पीले को ध्यान देने की जरूरत है, और लाल क्षेत्रों में जिंक या आयरन की कमी हो सकती है।',
+    'ಉಪಗ್ರಹ ಕ್ಷೇತ್ರ ಸ್ಕ್ಯಾನರ್. ಈ ಪುಟವು ಉಪಗ್ರಹ ಚಿತ್ರಗಳನ್ನು ಬಳಸಿಕೊಂಡು ನಿಮ್ಮ ಬೆಳೆ ಆರೋಗ್ಯವನ್ನು ವಿಶ್ಲೇಷಿಸಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ. ಮೊದಲು, ಕೆಳಗಿನ ಬಟನ್‌ಗಳನ್ನು ಬಳಸಿ ಎಕರೆಗಳಲ್ಲಿ ನಿಮ್ಮ ಜಮೀನಿನ ಗಾತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ. ನೇರಳೆ ಆಯತವು ನಕ್ಷೆಯಲ್ಲಿ ನಿಮ್ಮ ಆಯ್ಕೆಮಾಡಿದ ಪ್ರದೇಶವನ್ನು ತೋರಿಸುತ್ತದೆ. ನಿಮ್ಮ ಜಮೀನನ್ನು ಸ್ಥಾನದಲ್ಲಿ ಇರಿಸಲು ನಕ್ಷೆಯನ್ನು ಎಳೆಯಬಹುದು. ಉಪಗ್ರಹ ವಿಶ್ಲೇಷಣೆಯನ್ನು ಪ್ರಾರಂಭಿಸಲು ಸ್ಕ್ಯಾನ್ ಏರಿಯಾ ಟ್ಯಾಪ್ ಮಾಡಿ. ಫಲಿತಾಂಶಗಳು ಹಸಿರು, ಹಳದಿ ಮತ್ತು ಕೆಂಪು ವಲಯಗಳೊಂದಿಗೆ NDVI ಆರೋಗ್ಯ ಸೂಚ್ಯಂಕವನ್ನು ತೋರಿಸುತ್ತವೆ. ಹಸಿರು ವಲಯಗಳು ಆರೋಗ್ಯಕರ, ಹಳದಿಗೆ ಗಮನ ಬೇಕು, ಕೆಂಪು ವಲಯಗಳಲ್ಲಿ ಸತು ಅಥವಾ ಕಬ್ಬಿಣದ ಕೊರತೆ ಇರಬಹುದು.'
   );
 
   // Calculate rectangle for given acre size centered on current location

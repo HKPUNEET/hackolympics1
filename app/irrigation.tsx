@@ -13,6 +13,8 @@ interface IrrigationData {
   soil_type?: string;
   crop_type?: string;
   weather_condition?: string;
+  moisture_change_percent?: number;
+  soil_temperature_c?: number;
 }
 
 interface WeatherData {
@@ -22,8 +24,13 @@ interface WeatherData {
 }
 
 interface SensorData {
+  temperature: number;
+  humidity: number;
+  soil_moisture_raw: number;
   soil_moisture_percent: number;
-  soil_temperature: number;
+  timestamp: string;
+  predicted_irrigation_mm_day: number;
+  prediction_message: string;
 }
 
 export default function IrrigationScreen() {
@@ -40,8 +47,13 @@ export default function IrrigationScreen() {
   const [prediction, setPrediction] = useState<IrrigationData | null>(null);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [sensors, setSensors] = useState<SensorData>({
-    soil_moisture_percent: 45.2,  // Demo value
-    soil_temperature: 24.5,  // Demo value
+    temperature: 0,
+    humidity: 0,
+    soil_moisture_raw: 0,
+    soil_moisture_percent: 0,
+    timestamp: '',
+    predicted_irrigation_mm_day: 0,
+    prediction_message: 'Loading...',
   });
   const [farmAreaGuntha, setFarmAreaGuntha] = useState(20); // gunthas (Karnataka unit)
   const [pumpHP, setPumpHP] = useState(5); // horsepower
@@ -78,6 +90,58 @@ export default function IrrigationScreen() {
     }, [])
   );
 
+  // Fetch sensor data from API
+  const fetchSensorDataFromAPI = async () => {
+    console.log('📡 Fetching sensor data from API...');
+    try {
+      const response = await fetch('https://irrigation.khray.tech/sensor', {
+        method: 'GET',
+        headers: {
+          'accept': 'application/json',
+        },
+      });
+      
+      if (!response.ok) {
+        throw new Error(`Sensor API error: ${response.status}`);
+      }
+      
+      const result = await response.json();
+      console.log('📡 Sensor API response:', result);
+      
+      if (result.status === 'ok' && result.data) {
+        setSensors(result.data);
+        // Also update prediction from sensor data
+        setPrediction(prev => ({
+          ...prev,
+          prediction: result.data.predicted_irrigation_mm_day,
+          farm_area: farmAreaGuntha,
+          soil_type: soilType,
+          crop_type: cropType,
+          weather_condition: weatherCondition,
+        }) as IrrigationData);
+        console.log('✅ Sensor data updated:', result.data);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching sensor data:', error);
+    }
+  };
+
+  // Poll sensor data every 10 seconds
+  useEffect(() => {
+    let interval: NodeJS.Timeout | undefined;
+
+    console.log('🔄 Starting sensor polling every 10 seconds');
+    fetchSensorDataFromAPI(); // First call immediately
+    interval = setInterval(fetchSensorDataFromAPI, 10000); // Then every 10 seconds
+
+    return () => {
+      if (interval) {
+        console.log('🛑 Stopping sensor polling');
+        clearInterval(interval);
+      }
+    };
+  }, []);
+
   const loadData = async () => {
     console.log('📂 loadData() STARTED');
     try {
@@ -103,8 +167,7 @@ export default function IrrigationScreen() {
           console.log('🌤️ Calling fetchWeatherData...');
           await fetchWeatherData(loc.latitude, loc.longitude);
           
-          console.log('🤖 Calling fetchPrediction...');
-          await fetchPrediction(loc.latitude, loc.longitude);
+          console.log('🤖 fetchPrediction will be called by useEffect polling');
         } else {
           console.warn('⚠️ Location data missing lat/lon:', loc);
         }
@@ -162,7 +225,7 @@ export default function IrrigationScreen() {
       console.log('🌐 STEP 3: Preparing API call');
       console.log('API URL:', API_URL);
       
-      const url = `${API_URL}?latitude=${lat}&longitude=${lon}&soil_moisture_percent=${sensors.soil_moisture_percent}&soil_temperature_c=${sensors.soil_temperature}`;
+      const url = `${API_URL}?latitude=${lat}&longitude=${lon}&soil_moisture_percent=${sensors.soil_moisture_percent}&soil_temperature_c=${sensors.temperature}`;
       
       console.log('🌾 STEP 4: Full URL with parameters:');
       console.log(url);
@@ -170,7 +233,7 @@ export default function IrrigationScreen() {
         latitude: lat,
         longitude: lon,
         soil_moisture_percent: sensors.soil_moisture_percent,
-        soil_temperature_c: sensors.soil_temperature
+        soil_temperature_c: sensors.temperature
       });
       
       console.log('📡 STEP 5: Making POST request...');
@@ -203,6 +266,8 @@ export default function IrrigationScreen() {
         soil_type: soilType,
         crop_type: cropType,
         weather_condition: weatherCondition,
+        moisture_change_percent: data.soil_moisture_percent,
+        soil_temperature_c: data.soil_temperature_c,
       });
       console.log('✅ SUCCESS: Prediction updated with value:', data.predicted_irrigation_mm_day);
       console.log('Response also includes:');
@@ -215,7 +280,7 @@ export default function IrrigationScreen() {
       console.error('═══════════════════════════════════════');
       console.error('❌ STEP X: ERROR CAUGHT!');
       console.error('Error type:', error instanceof TypeError ? 'Network/Connection Error' : 'Other Error');
-      console.error('Error message:', error.message);
+      console.error('Error message:', (error as Error).message);
       console.error('Full error:', error);
       console.error('');
       console.error('🔧 TROUBLESHOOTING:');
@@ -406,7 +471,7 @@ export default function IrrigationScreen() {
               <Text style={[styles.dataLabel, { color: colors.textSecondary }]}>
                 {t('Current', 'वर्तमान', 'ಪ್ರಸ್ತುತ')}
               </Text>
-              <Text style={[styles.dataValue, { color: colors.text }]}>{sensors.soil_temperature}°C</Text>
+              <Text style={[styles.dataValue, { color: colors.text }]}>{sensors.temperature}°C</Text>
             </View>
             <View style={[styles.dataBadge, { backgroundColor: colors.background }]}>
               <Text style={[styles.dataBadgeText, { color: colors.textSecondary }]}>
