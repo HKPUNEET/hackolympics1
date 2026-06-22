@@ -95,7 +95,7 @@ export default function IrrigationScreen() {
   const fetchSensorDataFromAPI = async () => {
     console.log('📡 Fetching sensor data from API...');
     try {
-      const response = await fetch('https://irrigation.khray.tech/sensor', {
+      const response = await fetch('http://localhost:8001/api/sensor', {
         method: 'GET',
         headers: {
           'accept': 'application/json',
